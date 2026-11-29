@@ -24,7 +24,6 @@ export function installKeyboardRuntime(id: KeyboardLayoutId): KeyboardInstallati
     const permissions = policy.permissionsPolicy ?? policy.featurePolicy;
     if (permissions && !permissions.allowsFeature("keyboard-map")) return unsupported("Permissions Policy запрещает keyboard-map; нативный отказ сохранён.");
     const addListener = keyboard.addEventListener; const remove = keyboard.removeEventListener;
-    if (typeof addListener !== "function" || typeof remove !== "function") return unsupported("События Keyboard API не поддержаны.");
     const prototype = constructor.prototype;
     const size = Object.getOwnPropertyDescriptor(prototype, "size");
     if (typeof size?.get !== "function") return unsupported("KeyboardLayoutMap не поддерживает проверенный maplike-контракт.");
@@ -83,12 +82,15 @@ export function installKeyboardRuntime(id: KeyboardLayoutId): KeyboardInstallati
       }]);
     } }) });
     for (const patch of patches) { Object.defineProperty(patch.target, patch.key, patch.after); applied.push(patch); }
-    const onLayoutChange = (event: Event): void => {
-      // The virtual map is fixed for this document. Keep page-created events native.
-      if (event.isTrusted) event.stopImmediatePropagation();
-    };
-    Reflect.apply(addListener, keyboard, ["layoutchange", onLayoutChange, true]);
-    removeListener = () => { Reflect.apply(remove, keyboard, ["layoutchange", onLayoutChange, true]); };
+    // Chromium exposes getLayoutMap without EventTarget methods. Suppress
+    // layout changes only in implementations that also expose events.
+    if (typeof addListener === "function" && typeof remove === "function") {
+      const onLayoutChange = (event: Event): void => {
+        if (event.isTrusted) event.stopImmediatePropagation();
+      };
+      Reflect.apply(addListener, keyboard, ["layoutchange", onLayoutChange, true]);
+      removeListener = () => { Reflect.apply(remove, keyboard, ["layoutchange", onLayoutChange, true]); };
+    }
     return { status: "installed", rollback };
   } catch (error) {
     try { rollback(); }

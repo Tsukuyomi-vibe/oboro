@@ -23,6 +23,7 @@ function configurationRows(config: SavedConfiguration): Row[] {
     { label: "Локаль форматов", cell: profile?.locale ? plain(profile.locale) : localized("Значение браузера") },
     { label: "Часовой пояс", cell: profile?.timeZone ? plain(profile.timeZone) : localized("Значение браузера") },
     { label: "Карта раскладки", cell: profile ? localized(keyboardLayout(profile.keyboardLayout).label) : plain("—") },
+    { label: "Защита WebRTC/UDP", cell: localized(config.webRtc?.blockNonProxiedUdp ? "Блокировать UDP WebRTC вне прокси" : "Правило oboro отключено") },
     { label: "Выбор сайтов", cell: localized(config.sitePolicy.mode === "selected_sites" ? "Только выбранные сайты" : "Все сайты с уже выданным доступом") },
     { label: "Выбранные сайты", cell: plain(config.sitePolicy.include.map((rule) => `${rule.schemes.join(" / ")}://${rule.includeSubdomains ? "*." : ""}${rule.host}`).join("\n") || "—") },
     { label: "Исключения сайтов", cell: plain(config.sitePolicy.exclude.map((rule) => `${rule.schemes.join(" / ")}://${rule.includeSubdomains ? "*." : ""}${rule.host}`).join("\n") || "—") },
@@ -34,6 +35,7 @@ function configurationRows(config: SavedConfiguration): Row[] {
 function showCell(element: Element, cell: Cell): void { if (cell.localized) setText(element, cell.value); else setPlainText(element, cell.value); }
 
 export function mountConfigurationTransfer(): void {
+  if (document.getElementById("configuration-panel")?.getAttribute("aria-disabled") === "true") return;
   const download = document.querySelector<HTMLButtonElement>("#export-config");
   const file = document.querySelector<HTMLInputElement>("#import-config-file");
   const commit = document.querySelector<HTMLButtonElement>("#import-config-confirm");
@@ -57,12 +59,14 @@ export function mountConfigurationTransfer(): void {
     commit.disabled = !ready || busy || !pending || profileBlocked || sitesBlocked;
     cancel.disabled = busy; grant.disabled = !ready || busy || !missingOrigins.length;
     draftHint.hidden = !profileBlocked && !sitesBlocked;
-    for (const id of ["profile-form", "site-form", "site-mode-form"]) { const element = document.getElementById(id); if (element) element.inert = importing; }
+    for (const id of ["profile-form", "site-form", "site-selection-mode", "webrtc-panel"]) { const element = document.getElementById(id); if (element) element.inert = importing; }
     const controls = document.getElementById("control-title")?.closest("section"); if (controls) controls.inert = importing;
   };
   const clearPreview = (): void => { pending = null; preview.hidden = true; file.value = ""; setPlainText(rows, ""); setPlainText(hints, ""); update(); };
   const showPreview = (value: ConfigurationPreview): void => {
     pending = value; preview.hidden = false; setPlainText(rows, ""); setPlainText(hints, "");
+    const webRtcNote = document.getElementById("config-webrtc-note");
+    if (webRtcNote) webRtcNote.hidden = !value.proposed.webRtc?.blockNonProxiedUdp;
     setText(source, value.kind === "profile" ? "Старый файл профиля. Версия oboro неизвестна; сайты, язык и тема сохранятся."
       : "Файл oboro {0}, формат {1}. Будут заменены сохранённые настройки.", value.sourceOboroVersion ?? "", value.sourceSchemaVersion);
     const previous = configurationRows(value.current), incoming = configurationRows(value.proposed);
@@ -136,9 +140,9 @@ export function mountConfigurationTransfer(): void {
       let uiSaved: boolean | null = null;
       try { uiSaved = await restoreUiPreferences(); } catch { /* The worker has already verified the saved configuration. */ }
       clearPreview();
-      setText(feedback, uiSaved === null ? "Конфигурация восстановлена, подмены выключены. Не удалось восстановить интерфейс в этом окне; откройте настройки заново."
-        : uiSaved ? "Конфигурация восстановлена. Подмены выключены. Проверьте доступы и отдельно примените профиль; ранее обработанные страницы требуют перезагрузки."
-          : "Конфигурация восстановлена, подмены выключены. Язык и тема применены для этого окна; не удалось сохранить выбор интерфейса.");
+      setText(feedback, uiSaved === null ? "Конфигурация восстановлена, региональные подмены выключены. Не удалось восстановить интерфейс в этом окне; откройте настройки заново."
+        : uiSaved ? "Конфигурация восстановлена. Региональные подмены выключены. Проверьте доступы и отдельно примените профиль; ранее обработанные страницы требуют перезагрузки."
+          : "Конфигурация восстановлена, региональные подмены выключены. Язык и тема применены для этого окна; не удалось сохранить выбор интерфейса.");
       await refreshAccess();
     }, true);
   });

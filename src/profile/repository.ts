@@ -72,7 +72,10 @@ export class ProfileRepository {
       const clock = await readProfileRevision(this.storage, actual);
       if (clock === Number.MAX_SAFE_INTEGER) throw new ProfileRepositoryError("REVISION_LIMIT", "Достигнут предел revision; профиль не изменён.");
       const next = createRegionalProfile(draft, clock + 1);
-      await this.beforeWrite?.();
+      try { await this.beforeWrite?.(); }
+      catch (cause) {
+        throw new ProfileRepositoryError("PROFILE_CLEANUP_FAILED", "Не удалось завершить отключение предыдущих подмен. Нажмите «Отключить и повторить очистку», затем сохраните профиль снова.", { cause });
+      }
       try { await this.storage.set({ [PROFILE_STORAGE_KEY]: next, [PROFILE_REVISION_KEY]: next.revision }); }
       catch (cause) { throw new ProfileRepositoryError("STORAGE_WRITE_FAILED", "Не удалось сохранить профиль. Результат записи нужно проверить повторным чтением.", { cause }); }
       return next;

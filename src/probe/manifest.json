@@ -4,6 +4,7 @@
   "version": "0.0.1",
   "description": "Separate diagnostic build: checks early injection and network rules on a local fixture only.",
   "minimum_chrome_version": "120",
+  "icons": { "16": "assets/icons/icon-16.png", "32": "assets/icons/icon-32.png", "48": "assets/icons/icon-48.png", "128": "assets/icons/icon-128.png", "256": "assets/icons/icon-256.png" },
   "permissions": ["storage", "userScripts", "declarativeNetRequestWithHostAccess"],
   "host_permissions": [
     "http://selected.localhost/*", "https://selected.localhost/*",
@@ -12,7 +13,7 @@
     "http://control.localhost/*", "https://control.localhost/*"
   ],
   "background": { "service_worker": "background/service-worker.js", "type": "module" },
-  "action": { "default_title": "Open oboro diagnostics" },
+  "action": { "default_title": "Open oboro diagnostics", "default_icon": { "16": "assets/icons/icon-16.png", "24": "assets/icons/icon-24.png", "32": "assets/icons/icon-32.png" } },
   "options_ui": { "page": "probe/probe.html", "open_in_tab": true },
   "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
 }

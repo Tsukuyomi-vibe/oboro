@@ -10,7 +10,7 @@ test('I20: новая установка без профиля и грантов
   assert.equal(current.query('#profile-fields').disabled,false);
   assert.equal(current.query('#apply-profile').disabled,true);
   assert.equal(current.query('#master-enabled').checked,false);
-  assert.equal(current.query('#profile-form [name="keyboardLayout"]').options.length,4);
+  assert.ok(current.query('#profile-form [name="keyboardLayout"]').options.length>4);
   current.click('#profile-example');await current.flush();
   assert.equal(current.query('[name="latitude"]').value,'52.52');
   assert.equal(current.query('[name="languages"]').value,'de-DE, de, en-US');
@@ -75,49 +75,51 @@ test('I20: ошибка записи сохраняет черновик и бл
   assert.equal(current.query('#save-profile').disabled,false);
 });
 
-test('I20: переключение режимов сохраняет оба списка и не вызывает permission request',async t=>{
+test('переключение режимов сохраняет списки и запрашивает общий доступ только для всех сайтов',async t=>{
   const policy=testSitePolicy();
   const current=await page(t,{profile:exampleProfile(),policy,origins:['https://example.com/*','https://extra.test/*']});
-  assert.equal(current.query('#site-selection-mode').value,'selected_sites');
+  assert.equal(current.query('#site-mode-selected').getAttribute('aria-pressed'),'true');
   current.changeMode('all_granted_sites');assert.equal(current.snapshot().sitePolicy.mode,'selected_sites');
-  current.click('#save-site-mode');await current.flush();
+  await current.flush();
   const all=current.snapshot().sitePolicy;
   assert.equal(all.mode,'all_granted_sites');assert.equal(all.policyRevision,2);
   assert.deepEqual(all.include,policy.include);assert.deepEqual(all.exclude,policy.exclude);
-  assert.match(current.query('#granted-sites').textContent,/extra\.test/);
-  current.changeMode('selected_sites');current.click('#save-site-mode');await current.flush();
+  assert.equal(current.query('#site-editor').hidden,true);
+  current.changeMode('selected_sites');await current.flush();
   assert.equal(current.snapshot().sitePolicy.mode,'selected_sites');assert.equal(current.snapshot().sitePolicy.policyRevision,3);
   assert.deepEqual(current.snapshot().sitePolicy.exclude,policy.exclude);
-  assert.equal(current.calls.includes('permission.request'),false);
+  assert.equal(current.calls.filter(value=>value==='permission.request').length,1);
+  assert.equal(current.query('#site-editor').hidden,false);
 });
 
 test('I20: selected_sites с пустым списком не выбирает даже уже разрешённый сайт',async t=>{
   const current=await page(t,{profile:exampleProfile(),origins:['https://example.com/*']});
-  assert.match(current.query('#site-list').textContent,/Ни один сайт не выбран/);
+  assert.match(current.query('#site-draft-state').textContent,/Ни один сайт не выбран/);
   current.click('#apply-profile');await current.flush();
   assert.equal(current.snapshot().activationState.status,'OUT_OF_SCOPE');
   assert.equal(current.installed().main.length,0);assert.equal(current.installed().rules.length,0);
 });
 
-test('I20: site-form сохраняет выбранный сайт при отказе, исключение не запрашивает доступ',async t=>{
-  const current=await page(t,{profile:exampleProfile()});current.faults.denyPermission=true;
-  current.query('#site-form [name="host"]').value='example.com';current.submit('#site-form');await current.flush();
+test('список сохраняется при отказе в доступе, удаление прежнего исключения не запрашивает доступ',async t=>{
+  const current=await page(t,{profile:exampleProfile(),policy:{...testSitePolicy(),include:[]}});current.faults.denyPermission=true;
+  current.siteField(0,'host','example.com');current.submit('#site-form');await current.flush();
   assert.equal(current.snapshot().sitePolicy.include.length,1);assert.match(current.query('#site-feedback').textContent,/доступ не выдан/);
   assert.equal(current.calls.filter(value=>value==='permission.request').length,1);
-  current.query('#site-form [name="kind"]').value='exclude';current.submit('#site-form');await current.flush();
-  assert.equal(current.snapshot().sitePolicy.exclude.length,1);
+  current.click('#site-exclusion-list button');await current.flush();
+  assert.equal(current.snapshot().sitePolicy.exclude.length,0);
   assert.equal(current.calls.filter(value=>value==='permission.request').length,1);
 });
 
-test('I20: UI не обходит M0 даже с валидным профилем и доступом',async t=>{
+test('saved profiles apply with Chrome APIs and document acknowledgements without importing a report',async t=>{
   const current=await page(t,{profile:exampleProfile(),policy:testSitePolicy(),origins:['https://example.com/*']});
   current.click('#apply-profile');await current.flush();
-  assert.equal(current.snapshot().activationState.status,'LIMITED');
-  assert.match(current.query('#activation-details').textContent,/отчёт проверки совместимости/);
-  assert.equal(current.installed().main.length,0);
+  assert.equal(current.snapshot().activationState.status,'READY');
+  assert.equal(current.snapshot().capabilityEvidence,undefined);
+  assert.equal(current.installed().main.length,1);
+  assert.equal(current.query('#master-label').textContent,'Включён');
 });
 
-test('I20: полный UI-путь save → apply → READY → OFF/reload, с явными synthetic M0 и frame ACK',async t=>{
+test('I20: полный UI-путь save → apply → READY → OFF/reload с synthetic frame ACK',async t=>{
   const current=await page(t,{policy:testSitePolicy(),origins:['https://example.com/*'],proof:true});
   current.click('#profile-example');current.set('keyboardLayout','de-qwertz');current.click('#save-profile');await current.flush();
   current.click('#apply-profile');await current.flush();
@@ -177,4 +179,105 @@ test('I20: storage event во время save не теряется, форма 
   assert.match(current.query('#profile-draft-state').textContent,/версия: 3/);
   current.set('name','Следующая запись');current.click('#save-profile');await current.flush();
   assert.equal(current.snapshot().regionalProfile.revision,4);
+});
+
+test('profile saves after a failed apply without userScripts when no version was activated',async t=>{
+  for(const mode of ['missing','revoked']){
+    const current=await page(t,{profile:exampleProfile(),userScriptsAvailable:mode!=='missing'});
+    if(mode==='revoked')current.window.chrome.userScripts.getScripts=()=>{throw Error('synthetic userScripts permission revoked')};
+    const failed=await current.control('activation.apply');await current.flush();
+    assert.equal(failed.result.status,'LIMITED');
+    assert.equal(current.snapshot().activationState.pending,null);
+    assert.equal(current.snapshot().activationState.committed,null);
+    current.set('name','123');
+    const country=current.query('#profile-country');country.value='FR';country.dispatchEvent(new current.window.Event('change',{bubbles:true}));
+    current.click('#save-profile');await current.flush();
+    assert.equal(current.snapshot().regionalProfile.name,'123',mode);
+    assert.equal(current.snapshot().regionalProfile.revision,2);
+    assert.equal(current.snapshot().regionalProfile.keyboardLayout,'cldr-fr');
+    assert.match(current.query('#profile-save-feedback').textContent,/сохранён/);
+    assert.equal(current.snapshot().activationState.status,'LIMITED');
+    assert.equal(current.snapshot().activationJournal.kind,'clear');
+    assert.equal(current.installed().main.length,0);
+    assert.equal(current.calls.includes('permission.request'),false);
+  }
+});
+
+test('profile edits survive worker restart with an unapplied cleanup intent and no userScripts API',async t=>{
+  const initial={activationState:{enabled:false,pending:null,committed:null},activationJournal:{schemaVersion:1,kind:'clear',phase:'prepared',target:null,previous:null,enabledAfter:false}};
+  const current=await page(t,{profile:exampleProfile(),initial,userScriptsAvailable:false,language:null});
+  assert.equal(current.query('#profile-fields').disabled,false);
+  current.set('name','After restart');current.set('latitude','0');current.set('longitude','');
+  current.click('#save-profile');await current.flush();
+  assert.equal(current.snapshot().regionalProfile.name,'After restart');
+  assert.deepEqual(current.snapshot().regionalProfile.geolocation,{latitude:0});
+  assert.match(current.query('#profile-save-feedback').textContent,/saved/);
+  assert.equal(current.snapshot().activationState.status,'LIMITED');
+  assert.equal(current.snapshot().activationJournal.kind,'clear');
+});
+
+test('cleanup failure for a committed profile keeps saved data and offers a translated retry action',async t=>{
+  const current=await page(t,{profile:exampleProfile(),policy:testSitePolicy(),origins:['https://example.com/*'],proof:true,language:null});
+  current.click('#apply-profile');await current.flush();
+  assert.equal(current.snapshot().activationState.status,'READY');
+  const originalGetScripts=current.window.chrome.userScripts.getScripts;
+  current.window.chrome.userScripts.getScripts=()=>{throw Error('private synthetic adapter detail')};
+  current.set('name','Keep this draft');current.click('#save-profile');await current.flush();
+  assert.equal(current.snapshot().regionalProfile.name,exampleProfile().name);
+  assert.equal(current.snapshot().regionalProfile.revision,1);
+  assert.equal(current.query('[name="name"]').value,'Keep this draft');
+  assert.match(current.query('#profile-save-feedback').textContent,/Disable and retry cleanup/);
+  assert.doesNotMatch(current.query('#profile-save-feedback').textContent,/private synthetic adapter detail/);
+  current.window.chrome.userScripts.getScripts=originalGetScripts;
+  current.click('#retry-cleanup');await current.flush();
+  current.click('#save-profile');await current.flush();
+  assert.equal(current.snapshot().regionalProfile.name,'Keep this draft');
+  assert.equal(current.snapshot().regionalProfile.revision,2);
+  assert.equal(current.installed().main.length,0);
+});
+
+test('missing userScripts shows Chrome setup and site-selection instructions instead of a TypeError',async t=>{
+  const current=await page(t,{profile:exampleProfile(),userScriptsAvailable:false,language:null});
+  current.click('#apply-profile');await current.flush();
+  assert.equal(current.snapshot().activationState.status,'LIMITED');
+  assert.equal(current.query('#master-label').textContent,'Setup incomplete');
+  assert.match(current.query('#activation-details').textContent,/Allow User Scripts/);
+  assert.match(current.query('#activation-details').textContent,/Add a site under Scope/);
+  assert.doesNotMatch(current.query('#activation-details').textContent,/TypeError|undefined|getScripts/);
+  assert.equal(current.query('#open-extension-settings').hidden,false);
+  assert.equal(current.query('#retry-cleanup').hidden,false);
+  assert.match(current.query('#recovery-state').textContent,/steps above in Chrome/);
+  const report=await current.control('activation.inspect');
+  assert.equal(report.result.available,false);assert.equal(report.result.userScriptsAvailable,false);
+  current.click('#open-extension-settings');await current.flush();
+  assert.ok(current.calls.includes('create-tab:chrome://extensions/?id='+'a'.repeat(32)));
+  assert.equal(current.calls.includes('permission.request'),false);
+  const language=current.query('[data-language-select]');language.value='ru';language.dispatchEvent(new current.window.Event('change'));await current.flush();
+  assert.match(current.query('#activation-details').textContent,/Разрешить пользовательские скрипты/);
+  assert.equal(current.query('#open-extension-settings').textContent,'Открыть настройки oboro в Chrome');
+  const restarted=await page(t,{initial:current.snapshot(),language:null});
+  assert.equal(restarted.query('#open-extension-settings').hidden,true);
+  assert.equal(restarted.snapshot().activationJournal,null);
+  assert.equal(restarted.snapshot().regionalProfile.name,exampleProfile().name);
+});
+
+test('all-sites access is granted only by an explicit click and a country profile applies without a report',async t=>{
+  const current=await page(t,{language:null});
+  const country=current.query('#profile-country');country.value='DZ';country.dispatchEvent(new current.window.Event('change',{bubbles:true}));
+  current.click('#save-profile');await current.flush();
+  assert.equal(current.snapshot().regionalProfile.timeZone,'Africa/Algiers');
+  const savedPolicy=current.snapshot().sitePolicy;
+  assert.equal(current.calls.includes('permission.request'),false);
+  current.faults.denyPermission=true;current.changeMode('all_granted_sites');await current.flush();
+  assert.match(current.query('#site-feedback').textContent,/denied/);
+  assert.deepEqual(current.snapshot().sitePolicy,savedPolicy);
+  current.faults.denyPermission=false;current.changeMode('all_granted_sites');await current.flush();
+  assert.equal(current.query('#site-mode-all').getAttribute('aria-pressed'),'true');
+  assert.equal(current.snapshot().sitePolicy.mode,'all_granted_sites');
+  assert.equal(current.installed().main.length,0);
+  current.click('#apply-profile');await current.flush();
+  assert.equal(current.snapshot().activationState.status,'READY');
+  assert.equal(current.installed().main.length,1);
+  assert.equal(current.snapshot().capabilityEvidence,undefined);
+  assert.equal(current.snapshot().activationSnapshot.profile.locale,'ar-DZ');
 });

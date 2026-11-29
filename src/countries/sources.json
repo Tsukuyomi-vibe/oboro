@@ -1,0 +1,96 @@
+{
+  "version": 2,
+  "date": "2026-11-29",
+  "coordinatePrecision": 8,
+  "sha256": {
+    "countries": "79f8f59ea01cbb40438bf1856dd6c2ff201f03f8fc72d0530b2646aaf603ef04",
+    "cities": "f87a0cc167f7ea3c3892e0fe39d51d1fa9a28e9e2aa8b2c422aac2145e5b5ee6",
+    "borders": "00022feaf837fc07e79fc668aa9bf84971a6918fc956805fde23ff8a9cf3fcdf",
+    "urban": "5136ffd816a9b28c0f295e6797b4c03eaa421be80d78b90f542db4a932dd4497",
+    "keyboards": "a8c36430447dd743b3cd65f3d60795c4a7ea8adeb449a60c6148d2c57b0fbdc4"
+  },
+  "selection": {
+    "defaultCityLimit": 3,
+    "expandedMinimumPopulation": {
+      "CN": 1000000,
+      "US": 250000,
+      "CA": 100000,
+      "NL": 100000
+    },
+    "extraFeatureCityIds": [
+      "2747373"
+    ],
+    "excludedSubcityIds": [
+      "5110266",
+      "5110302",
+      "5125771",
+      "5133273",
+      "5139568",
+      "5950268"
+    ]
+  },
+  "countries": 242,
+  "cities": 1007,
+  "unavailableExpandedCities": [
+    {
+      "country": "CA",
+      "id": "6136944",
+      "name": "Saanich",
+      "reason": "No candidate inside the source country boundary near the recorded centre"
+    },
+    {
+      "country": "CN",
+      "id": "1790645",
+      "name": "Xiamen",
+      "reason": "No candidate inside the source country boundary near the recorded centre"
+    },
+    {
+      "country": "US",
+      "id": "5520993",
+      "name": "El Paso",
+      "reason": "No candidate inside the source country boundary near the recorded centre"
+    }
+  ],
+  "unavailable": [
+    {
+      "code": "AQ",
+      "name": "Antarctica",
+      "reason": "No qualifying populated settlement in source"
+    },
+    {
+      "code": "AS",
+      "name": "American Samoa",
+      "reason": "No centre inside the source country boundary"
+    },
+    {
+      "code": "BV",
+      "name": "Bouvet Island",
+      "reason": "No qualifying populated settlement in source"
+    },
+    {
+      "code": "CC",
+      "name": "Cocos Islands",
+      "reason": "No centre inside the source country boundary"
+    },
+    {
+      "code": "HM",
+      "name": "Heard Island and McDonald Islands",
+      "reason": "No qualifying populated settlement in source"
+    },
+    {
+      "code": "IO",
+      "name": "British Indian Ocean Territory",
+      "reason": "No qualifying populated settlement in source"
+    },
+    {
+      "code": "SJ",
+      "name": "Svalbard and Jan Mayen",
+      "reason": "No centre inside the source country boundary"
+    },
+    {
+      "code": "UM",
+      "name": "United States Minor Outlying Islands",
+      "reason": "No qualifying populated settlement in source"
+    }
+  ]
+}

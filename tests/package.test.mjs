@@ -28,6 +28,7 @@ test('I23: статический аудит пакета не допускае�
   const manifest=JSON.parse(await readFile(new URL('../src/manifest.json',import.meta.url),'utf8'));auditCoreManifest(manifest);
   for(const permission of ['cookies','debugger'])assert.throws(()=>auditCoreManifest({...manifest,permissions:[...manifest.permissions,permission]}));
   assert.throws(()=>auditCoreManifest({...manifest,host_permissions:['https://*/*']}));
+  for(const optional_permissions of [undefined,[],['privacy','proxy'],['cookies']])assert.throws(()=>auditCoreManifest({...manifest,optional_permissions}));
   for(const [name,source]of [['page.html','<script src="https://example.com/code.js"></script>'],['app.js',"import('https://example.com/code.js')"],['app.js','eval(input)'],['app.js','new Function(input)']])assert.throws(()=>auditPackagedText(name,source));
   auditPackagedText('app.js',"const help='https://developer.chrome.com/';");
   for(const name of ['debug.log','debug.log.1','raw.har','.env','.npmrc','private.key'])assert.throws(()=>auditPackagedText(name,''));

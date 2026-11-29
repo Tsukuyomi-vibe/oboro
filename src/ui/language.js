@@ -4,6 +4,86 @@
 (() => {
   /** @type {Readonly<Record<string, string>>} */
   const messages = Object.freeze({
+    "Выберите страну и город. Широта и долгота генерируются случайно в допустимых диапазонах этого города. Все поля можно изменить перед сохранением.": "Choose a country and city. Latitude and longitude are generated randomly within that city's permitted ranges. You can edit every field before saving.",
+    "Сгенерировать новые координаты": "Generate new coordinates",
+    "Сгенерированы новые координаты для города {0}. Сохраните профиль перед применением.": "Generated new coordinates for {0}. Save the profile before applying.",
+    "Некорректный диапазон координат.": "Invalid coordinate range.",
+    "Город": "City",
+    "Случайный город": "Random city",
+    "Сначала выберите страну": "Choose a country first",
+    "Выбранный город не относится к этой стране.": "The selected city does not belong to this country.",
+    "Выберите страну, затем при желании уточните город. Координаты выбираются случайно внутри выбранного города. Все поля можно изменить перед сохранением.": "Choose a country, then optionally select a city. Coordinates are selected randomly within that city. You can edit every field before saving.",
+    "Зимнее и летнее время учитываются автоматически по часовому поясу и дате. Ручное переключение не требуется.": "Standard and daylight saving time are handled automatically for the time zone and date. No manual switch is needed.",
+    "Все сайты": "All sites",
+    "Для части доменов нужен доступ Chrome. Нажмите «Сохранить сайты» и разрешите доступ.": "Some domains need Chrome access. Click Save sites and allow access.",
+    "Домен": "Domain",
+    "Удалить домен": "Remove domain",
+    "Добавить домен": "Add domain",
+    "Сохранить сайты": "Save sites",
+    "Загрузить сохранённые сайты": "Load saved sites",
+    "Сохранённые исключения": "Saved exclusions",
+    "Региональный профиль работает на всех HTTP/HTTPS-сайтах, кроме сохранённых исключений. Примените профиль после изменения режима.": "The regional profile applies to all HTTP/HTTPS sites, except saved exclusions. Apply the profile after changing the mode.",
+    "Для всех сайтов нужен доступ Chrome. Нажмите «Все сайты» и разрешите доступ.": "All sites require Chrome access. Click All sites and allow access.",
+    "Региональный профиль работает только на доменах из списка с выданным доступом Chrome. После сохранения примените профиль.": "The regional profile applies only to listed domains with Chrome access. Apply the profile after saving.",
+    "Список сайтов изменился в другом окне. Загрузите сохранённые сайты перед дальнейшим сохранением.": "The site list changed in another window. Load saved sites before saving again.",
+    "Есть несохранённые изменения сайтов.": "There are unsaved site changes.",
+    "Список сайтов сохранён.": "The site list is saved.",
+    "Исключение удалено. Примените профиль.": "Exclusion removed. Apply the profile.",
+    "Доступ ко всем сайтам не выдан. Режим не изменён.": "Access to all sites was denied. The mode was not changed.",
+    "Режим сохранён. Примените профиль и перезагрузите выбранные страницы.": "Mode saved. Apply the profile and reload selected pages.",
+    "Не удалось прочитать список сайтов.": "Could not read the site list.",
+    "Исправьте отмеченные домены.": "Correct the highlighted domains.",
+    "Сайты сохранены. Примените профиль и перезагрузите выбранные страницы.": "Sites saved. Apply the profile and reload selected pages.",
+    "Сайты сохранены, но доступ не выдан. Разрешите доступ перед применением.": "Sites saved, but access was not granted. Allow access before applying.",
+    "Сохраните сайты или загрузите сохранённые значения перед применением.": "Save sites or load saved values before applying.",
+    "Файл включает блокировку UDP WebRTC вне прокси для всего профиля Chrome. При наличии разрешения она применится после импорта; иначе включите её отдельно в разделе защиты WebRTC/UDP.": "The file enables blocking WebRTC UDP outside a proxy for the whole Chrome profile. If permission is available, it applies after import; otherwise enable it separately under WebRTC/UDP protection.",
+    "Значения совпадают. Импорт всё равно выключит региональные подмены до отдельного применения.": "Values match. Import still disables regional overrides until you apply separately.",
+    "Конфигурация восстановлена, региональные подмены выключены. Не удалось восстановить интерфейс в этом окне; откройте настройки заново.": "Configuration restored and regional overrides are off. Could not restore the interface in this window; reopen settings.",
+    "Конфигурация восстановлена. Региональные подмены выключены. Проверьте доступы и отдельно примените профиль; ранее обработанные страницы требуют перезагрузки.": "Configuration restored. Regional overrides are off. Check access and apply the profile separately; previously processed pages need a reload.",
+    "Конфигурация восстановлена, региональные подмены выключены. Язык и тема применены для этого окна; не удалось сохранить выбор интерфейса.": "Configuration restored and regional overrides are off. Language and theme were applied to this window; the interface choice could not be saved.",
+    "Защита WebRTC/UDP": "WebRTC/UDP protection",
+    "Блокировать UDP WebRTC вне прокси": "Block WebRTC UDP outside a proxy",
+    "Действует на все сайты в этом профиле Chrome, независимо от общего выключателя и списка сайтов oboro. Может повлиять на звонки и видеосвязь. После изменения перезагрузите страницы.": "Applies to all sites in this Chrome profile, independently of oboro's master switch and site list. May affect voice and video calls. Reload pages after changing it.",
+    "Для всех сайтов этого профиля Chrome. Работает независимо от общего выключателя. Может повлиять на звонки.": "For all sites in this Chrome profile. Works independently of the master switch. May affect calls.",
+    "Разрешить и включить": "Allow and enable",
+    "Повторить применение": "Retry applying",
+    "Блокировка активна": "Blocking is active",
+    "Правило oboro отключено": "oboro rule is off",
+    "Chrome подтвердил запрет UDP WebRTC вне прокси. Перезагрузите открытые страницы.": "Chrome confirmed that WebRTC UDP outside a proxy is blocked. Reload open pages.",
+    "oboro не управляет настройкой. Блокировка включена другой настройкой Chrome.": "oboro is not controlling this setting. Another Chrome setting has enabled blocking.",
+    "oboro не ограничивает WebRTC. Действуют настройки Chrome.": "oboro is not restricting WebRTC. Chrome settings apply.",
+    "Некорректная настройка защиты WebRTC/UDP.": "Invalid WebRTC/UDP protection setting.",
+    "Разрешите oboro управлять настройкой WebRTC/UDP кнопкой «Разрешить и включить».": "Allow oboro to manage the WebRTC/UDP setting using Allow and enable.",
+    "Настройка WebRTC/UDP недоступна. Перезагрузите расширение и повторите попытку.": "The WebRTC/UDP setting is unavailable. Reload the extension and try again.",
+    "Настройкой WebRTC/UDP управляет другое расширение. Измените её в том расширении или отключите его управление.": "Another extension controls the WebRTC/UDP setting. Change it in that extension or release its control.",
+    "Настройкой WebRTC/UDP управляет политика Chrome. oboro не может изменить её.": "A Chrome policy controls the WebRTC/UDP setting. oboro cannot change it.",
+    "Chrome не подтвердил блокировку WebRTC/UDP. Повторите применение.": "Chrome did not confirm WebRTC/UDP blocking. Retry applying.",
+    "Chrome не подтвердил снятие правила oboro для WebRTC/UDP. Повторите отключение.": "Chrome did not confirm removal of oboro's WebRTC/UDP rule. Retry disabling it.",
+    "Не удалось сохранить настройку WebRTC/UDP.": "Could not save the WebRTC/UDP setting.",
+    "Не удалось прочитать настройку WebRTC/UDP.": "Could not read the WebRTC/UDP setting.",
+    "Разрешение не выдано. Настройка WebRTC/UDP не изменена.": "Permission was not granted. The WebRTC/UDP setting was not changed.",
+    "Настройка сохранена. Результат применения показан выше.": "Setting saved. The result of applying it is shown above.",
+    "Настройка не завершена": "Setup incomplete",
+    "Отчёт Oboro Check принят.": "Oboro Check report imported.",
+    "Диагностика Chrome": "Chrome diagnostics",
+    "Перед применением oboro автоматически проверяет API Chrome. Статус применения подтверждается ответами перезагруженных страниц.": "Before applying, oboro automatically checks Chrome APIs. Reloaded pages report whether the profile was applied.",
+    "Дополнительный отчёт Oboro Check": "Optional Oboro Check report",
+    "Отчёт тестового стенда можно загрузить для диагностики. Для обычного применения профиля он не требуется.": "You can import a test fixture report for diagnostics. It is optional for normal profile use.",
+    "Для работы на всех HTTP/HTTPS-сайтах разрешите доступ в Chrome. Профиль применяется отдельной кнопкой.": "Grant access in Chrome to use all HTTP/HTTPS sites. Apply the profile with the separate button.",
+    "Разрешить доступ ко всем сайтам": "Allow access to all sites",
+    "Доступ ко всем HTTP/HTTPS-сайтам выдан. Примените профиль.": "Access to all HTTP/HTTPS sites granted. Apply the profile.",
+    "В доступе отказано. Вы можете выдать доступ отдельным сайтам.": "Access was denied. You can grant access to individual sites.",
+    "Открыть настройки oboro в Chrome": "Open oboro settings in Chrome",
+    "Откройте chrome://extensions, найдите oboro и нажмите «Подробнее».": "Open chrome://extensions, find oboro and click Details.",
+    "Chrome не разрешает пользовательские скрипты. Откройте настройки oboro в Chrome, включите «Разрешить пользовательские скрипты» (Allow User Scripts) и перезагрузите расширение. В Chrome до 138 включите режим разработчика.": "Chrome does not allow user scripts. Open oboro's settings in Chrome, enable Allow User Scripts and reload the extension. In Chrome before 138, enable Developer mode.",
+    "Нет выбранных адресов с выданным доступом. Добавьте сайт в разделе «Область действия» и разрешите доступ Chrome.": "No selected addresses have granted access. Add a site under Scope and grant access in Chrome.",
+    "Выполните указанные выше действия в Chrome и нажмите «Отключить и повторить очистку».": "Complete the steps above in Chrome, then click Disable and retry cleanup.",
+    "Заполнить по стране": "Fill from country",
+    "Выберите страну": "Choose a country",
+    "Страна заполняет поля профиля. Вы можете изменить любое значение перед сохранением.": "Selecting a country fills the profile fields. You can edit any value before saving.",
+    "Выбран город {0}. Проверьте значения и сохраните профиль.": "Selected city: {0}. Review the values and save the profile.",
+    "Неизвестная страна.": "Unknown country.",
+    "Для этой карты раскладки требуется формат конфигурации v4.": "This keyboard map requires configuration format v4.",
     "Языки в порядке предпочтения": "Languages in order of preference",
     "Значение браузера": "Browser value",
     "Обязательно только название. Пустые поля используют значения текущего браузера на каждом ПК; ноль сохраняется как значение. Из геопараметров меняются только широта и долгота.": "Only the name is required. Empty fields use the current browser's values on each PC; zero is preserved. Geolocation overrides change only latitude and longitude.",
@@ -419,6 +499,7 @@
     "Доступы Chrome изменились. Примените профиль повторно.": "Chrome access grants changed. Apply the profile again.",
     "Профиль или политика изменены; требуется повторное применение.": "The profile or policy changed; apply again.",
     "Не удалось обработать запрос профиля.": "Could not process the profile request.",
+    "Не удалось завершить отключение предыдущих подмен. Нажмите «Отключить и повторить очистку», затем сохраните профиль снова.": "Could not finish disabling the previous overrides. Click Disable and retry cleanup, then save the profile again.",
     "Профиль доступен только интерфейсу этого расширения.": "The profile is available only to this extension’s UI.",
     "Неизвестная операция или поля запроса профиля.": "Unknown profile operation or request fields.",
     "Слишком много пересечений правил и доступов; сократите список сайтов.": "Too many rule and access intersections; reduce the site list.",
@@ -549,6 +630,10 @@
   }
   /** @param {ParentNode} parent */
   function localize(parent) {
+    for (const element of parent.querySelectorAll("[data-i18n-en][data-i18n-ru]")) {
+      const value = element.getAttribute("data-i18n-" + language) ?? "";
+      if (element.textContent !== value) element.textContent = value;
+    }
     for (const element of parent.querySelectorAll("[data-i18n]")) {
       const value = translate(element.getAttribute("data-i18n") ?? "");
       if (element.textContent !== value) element.textContent = value;
@@ -591,7 +676,7 @@
   };
   // Observe only explicitly marked UI nodes; user names, form values and raw
   // JSON are never inferred as messages or translated by this observer.
-  new MutationObserver(() => localize(document)).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-i18n", "data-i18n-placeholder"] });
+  new MutationObserver(() => localize(document)).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-i18n", "data-i18n-placeholder", "data-i18n-en", "data-i18n-ru"] });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
   else mount();
   window.addEventListener("storage", (event) => {

@@ -3,6 +3,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title data-i18n="Настройки — oboro">Settings — oboro</title>
     <script src="../ui/theme.js"></script><script src="../ui/language.js"></script>
+    <link rel="icon" href="../assets/oboro.ico" type="image/x-icon" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
     <link rel="stylesheet" href="../ui/theme.css">
     <link rel="stylesheet" href="../ui/styles.css">
     <script type="module" src="options.js"></script>
@@ -10,7 +11,7 @@
   <body class="options">
     <main class="options-content">
       <header class="brand">
-        <span class="brand-mark" aria-hidden="true">o</span>
+        <img class="brand-mark" src="../assets/icons/icon-128.png" srcset="../assets/icons/icon-256.png 2x" alt="" width="48" height="48">
         <div>
           <p class="brand-name">oboro</p>
           <p class="muted" data-i18n="Настройки расширения">Extension settings</p>
@@ -24,6 +25,7 @@
         <p class="muted" data-i18n="Настройте языки, геолокацию, форматы, часовой пояс и карту раскладки. Сохраните профиль, выберите сайты и примените изменения. Явные часовые пояса сохраняются; неоднозначные строки дат вроде 01/02/2024 не разбираются.">Set languages, geolocation, formats, time zone and keyboard map. Save a profile, choose sites and apply your changes. Explicit time zones are preserved; ambiguous date strings such as 01/02/2024 are not parsed.</p>
       </div>
 
+      <div class="settings-overview">
       <section class="panel" aria-labelledby="control-title">
         <div class="panel-heading">
           <h2 id="control-title" data-i18n="Состояние расширения">Extension status</h2>
@@ -38,14 +40,25 @@
         </div>
         <p class="help" id="switch-help" data-i18n="Применение перезагрузит выбранные основные страницы. Для уже открытых iframe на других сайтах может потребоваться ручная перезагрузка.">Applying will reload selected top-level pages. Existing cross-site iframes may need a manual reload.</p>
         <p id="activation-details" class="help" role="status" aria-live="polite"></p>
+        <button id="open-extension-settings" class="secondary-button" type="button" hidden="" data-i18n="Открыть настройки oboro в Chrome">Open oboro settings in Chrome</button>
         <p id="active-profile" class="help" role="status" aria-live="polite"></p>
-        <button id="apply-profile" class="secondary-button" type="button" data-i18n="Применить и перезагрузить выбранные страницы">Apply and reload selected pages</button>
+        <button id="apply-profile" class="primary-button" type="button" data-i18n="Применить и перезагрузить выбранные страницы">Apply and reload selected pages</button>
         <div id="reload-tabs" class="reload-tabs"></div>
         <p id="recovery-state" class="help" role="status" aria-live="polite"></p>
         <button id="retry-cleanup" class="secondary-button" type="button" hidden="" data-i18n="Отключить и повторить очистку">Disable and retry cleanup</button>
         <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
       </section>
 
+      <section id="webrtc-panel" class="panel" aria-labelledby="webrtc-title">
+        <div class="panel-heading"><h2 id="webrtc-title" data-i18n="Защита WebRTC/UDP">WebRTC/UDP protection</h2><p class="status"><span class="status-dot" aria-hidden="true"></span><span id="webrtc-status" data-i18n="Загрузка…">Loading…</span></p></div>
+        <div class="toggle-row"><label for="webrtc-enabled" class="field-title" data-i18n="Блокировать UDP WebRTC вне прокси">Block WebRTC UDP outside a proxy</label><input id="webrtc-enabled" class="switch" type="checkbox" role="switch" aria-describedby="webrtc-help webrtc-details" disabled=""></div>
+        <p id="webrtc-help" class="help" data-i18n="Действует на все сайты в этом профиле Chrome, независимо от общего выключателя и списка сайтов oboro. Может повлиять на звонки и видеосвязь. После изменения перезагрузите страницы.">Applies to all sites in this Chrome profile, independently of oboro's master switch and site list. May affect voice and video calls. Reload pages after changing it.</p>
+        <p id="webrtc-details" class="help" role="status" aria-live="polite"></p>
+        <button id="webrtc-retry" class="secondary-button" type="button" hidden="" data-i18n="Разрешить и включить">Allow and enable</button>
+        <p id="webrtc-feedback" class="feedback" role="status" aria-live="polite"></p>
+      </section>
+
+      </div>
       <section class="panel empty-state" aria-labelledby="profile-title">
         <span class="empty-mark" aria-hidden="true">◎</span>
         <h2 id="profile-title" data-i18n="Чтение профиля…">Reading profile…</h2>
@@ -59,11 +72,16 @@
         <form id="profile-form" novalidate="">
           <fieldset id="profile-fields" class="profile-fields" disabled="">
             <legend class="visually-hidden" data-i18n="Параметры профиля">Profile parameters</legend>
+            <label for="profile-country"><span data-i18n="Заполнить по стране">Fill from country</span><select id="profile-country" aria-describedby="country-help"><option value="" data-i18n="Выберите страну">Choose a country</option></select></label>
+            <label for="profile-city"><span data-i18n="Город">City</span><select id="profile-city" aria-describedby="country-help" disabled=""><option value="" data-i18n="Сначала выберите страну">Choose a country first</option></select></label>
+            <p id="country-help" class="help full-width" data-i18n="Выберите страну и город. Широта и долгота генерируются случайно в допустимых диапазонах этого города. Все поля можно изменить перед сохранением.">Choose a country and city. Latitude and longitude are generated randomly within that city's permitted ranges. You can edit every field before saving.</p>
+            <button id="regenerate-coordinates" class="secondary-button full-width" type="button" disabled="" data-i18n="Сгенерировать новые координаты">Generate new coordinates</button>
             <label class="full-width" for="profile-name"><span data-i18n="Название *">Name *</span><input id="profile-name" name="name" maxlength="80" required="" autocomplete="off" aria-describedby="profile-error-name"><span class="field-error" id="profile-error-name"></span></label>
             <label for="profile-latitude"><span data-i18n="Широта">Latitude</span><input id="profile-latitude" name="latitude" inputmode="decimal" placeholder="Browser value" aria-describedby="profile-error-latitude" data-i18n-placeholder="Значение браузера"><span class="field-error" id="profile-error-latitude"></span></label>
             <label for="profile-longitude"><span data-i18n="Долгота">Longitude</span><input id="profile-longitude" name="longitude" inputmode="decimal" placeholder="Browser value" aria-describedby="profile-error-longitude" data-i18n-placeholder="Значение браузера"><span class="field-error" id="profile-error-longitude"></span></label>
-            <label for="profile-timeZone"><span data-i18n="Часовой пояс">Time zone</span><input id="profile-timeZone" name="timeZone" placeholder="Browser value" spellcheck="false" aria-describedby="profile-error-timeZone" data-i18n-placeholder="Значение браузера"><span class="field-error" id="profile-error-timeZone"></span></label>
+            <label for="profile-timeZone"><span data-i18n="Часовой пояс">Time zone</span><input id="profile-timeZone" name="timeZone" placeholder="Browser value" spellcheck="false" aria-describedby="timezone-help profile-error-timeZone" data-i18n-placeholder="Значение браузера"><span class="field-error" id="profile-error-timeZone"></span></label>
             <label for="profile-locale"><span data-i18n="Локаль форматов">Formatting locale</span><input id="profile-locale" name="locale" placeholder="Browser value" spellcheck="false" aria-describedby="profile-error-locale" data-i18n-placeholder="Значение браузера"><span class="field-error" id="profile-error-locale"></span></label>
+            <p id="timezone-help" class="help full-width" data-i18n="Зимнее и летнее время учитываются автоматически по часовому поясу и дате. Ручное переключение не требуется.">Standard and daylight saving time are handled automatically for the time zone and date. No manual switch is needed.</p>
             <label class="full-width" for="profile-languages"><span data-i18n="Языки в порядке предпочтения">Languages in order of preference</span><input id="profile-languages" name="languages" placeholder="Browser value" spellcheck="false" aria-describedby="languages-help profile-error-languages" data-i18n-placeholder="Значение браузера"><span class="field-error" id="profile-error-languages"></span></label>
             <p id="languages-help" class="help full-width" data-i18n="Пустое поле сохраняет языки браузера и Accept-Language. Для подмены укажите от 1 до 10 тегов через запятую или пробел; первый используется в navigator.language.">Leave empty to keep browser languages and Accept-Language. To override, enter 1 to 10 tags separated by commas or spaces; the first is used for navigator.language.</p>
             <label class="full-width" for="profile-keyboardLayout"><span data-i18n="Карта раскладки">Keyboard map</span><select id="profile-keyboardLayout" name="keyboardLayout" aria-describedby="keyboard-help profile-error-keyboardLayout"></select><span class="field-error" id="profile-error-keyboardLayout"></span></label>
@@ -79,24 +97,25 @@
 
       <section class="panel" aria-labelledby="sites-title">
         <h2 id="sites-title" data-i18n="Область действия">Scope</h2>
-        <form id="site-mode-form" class="site-form">
-          <label for="site-selection-mode"><span data-i18n="Выбор сайтов">Site selection</span><select id="site-selection-mode" name="mode"><option value="selected_sites" data-i18n="Только выбранные сайты">Selected sites only</option><option value="all_granted_sites" data-i18n="Все сайты с уже выданным доступом">All sites with granted access</option></select></label>
-          <p class="help" data-i18n="Переключение сохраняет списки сайтов и исключений. Новые разрешения не запрашиваются. В режиме «Все сайты» будущий выданный доступ также включает адрес; исключения действуют всегда.">Switching keeps your site and exclusion lists. It does not request new permissions. In “All sites” mode, future access grants also select those addresses; exclusions always apply.</p>
-          <button id="save-site-mode" type="submit" disabled="" data-i18n="Сохранить режим">Save mode</button>
-        </form>
+        <div id="site-selection-mode" class="scope-mode" role="group" aria-labelledby="sites-title">
+          <button id="site-mode-all" type="button" aria-pressed="false" disabled="" data-i18n="Все сайты">All sites</button>
+          <button id="site-mode-selected" type="button" aria-pressed="true" disabled="" data-i18n="Только выбранные сайты">Selected sites only</button>
+        </div>
         <p class="help" id="site-mode"></p>
-        <p class="help" data-i18n="Подмена API относится к документу, сетевой заголовок — к адресату запроса. Исключения важнее включений.">API overrides apply to the document; the network header applies to the request destination. Exclusions take priority over inclusions.</p>
-        <form id="site-form" class="site-form">
-          <label><span data-i18n="Хост">Host</span><input name="host" placeholder="example.com" required="" autocomplete="off"></label>
-          <label><span data-i18n="Действие">Action</span><select name="kind"><option value="include" data-i18n="Выбрать сайт">Select site</option><option value="exclude" data-i18n="Исключить сайт">Exclude site</option><option value="permission" data-i18n="Выдать только доступ">Grant access only</option></select></label>
-          <div class="site-checks"><label><input type="checkbox" name="https" checked=""> HTTPS</label><label><input type="checkbox" name="http"> HTTP</label><label><input type="checkbox" name="subdomains"><span data-i18n="Включая поддомены">Include subdomains</span></label></div>
-          <button type="submit" data-i18n="Добавить">Add</button>
-        </form>
+        <div id="site-editor">
+          <form id="site-form" class="site-form" novalidate="">
+            <div id="site-rows" class="site-domain-list"></div>
+            <button id="add-site-row" class="secondary-button" type="button" disabled="" data-i18n="Добавить домен">Add domain</button>
+            <button id="save-sites" class="save-button" type="submit" disabled="" data-i18n="Сохранить сайты">Save sites</button>
+          </form>
+          <p id="site-draft-state" class="help" role="status"></p>
+          <button id="reload-sites" class="secondary-button" type="button" hidden="" data-i18n="Загрузить сохранённые сайты">Load saved sites</button>
+        </div>
         <p id="site-feedback" class="feedback" role="status" aria-live="polite"></p>
-        <div id="site-list" data-i18n="Загрузка списка…">Loading list…</div>
-        <details class="granted-origins"><summary data-i18n="Выданные доступы">Granted access</summary><div id="granted-sites" data-i18n="Загрузка…">Loading…</div></details>
+        <details id="site-exclusions" hidden=""><summary data-i18n="Сохранённые исключения">Saved exclusions</summary><div id="site-exclusion-list"></div></details>
       </section>
-      <section class="panel" aria-labelledby="config-title">
+      <section id="configuration-panel" class="panel disabled-panel" aria-labelledby="config-title" aria-disabled="true" inert="">
+        <fieldset class="disabled-panel-content" disabled="">
         <h2 id="config-title" data-i18n="Резервная копия конфигурации">Configuration backup</h2>
         <p class="help" data-i18n="JSON сохраняет профиль, сайты, язык и тему с версией oboro и формата. Он содержит координаты и список сайтов; храните его приватно.">JSON saves your profile, sites, language and theme with the oboro and format versions. It contains coordinates and site lists; keep it private.</p>
         <button id="export-config" type="button" class="secondary-button" disabled="" data-i18n="Экспортировать сохранённую конфигурацию">Export saved configuration</button>
@@ -105,8 +124,9 @@
         <div id="config-preview" hidden="">
           <h3 class="coverage-heading" data-i18n="Предпросмотр импорта">Import preview</h3>
           <p id="config-source" class="help"></p>
+          <p id="config-webrtc-note" class="help" hidden="" data-i18n="Файл включает блокировку UDP WebRTC вне прокси для всего профиля Chrome. При наличии разрешения она применится после импорта; иначе включите её отдельно в разделе защиты WebRTC/UDP.">The file enables blocking WebRTC UDP outside a proxy for the whole Chrome profile. If permission is available, it applies after import; otherwise enable it separately under WebRTC/UDP protection.</p>
           <div class="config-table-scroll"><table class="config-changes"><thead><tr><th data-i18n="Параметр">Setting</th><th data-i18n="Сейчас">Current</th><th data-i18n="Из файла">From file</th></tr></thead><tbody id="config-change-rows"></tbody></table></div>
-          <p id="config-no-changes" class="help" data-i18n="Значения совпадают. Импорт всё равно выключит подмены до отдельного применения.">Values match. Import still disables overrides until you apply separately.</p>
+          <p id="config-no-changes" class="help" data-i18n="Значения совпадают. Импорт всё равно выключит региональные подмены до отдельного применения.">Values match. Import still disables regional overrides until you apply separately.</p>
           <p class="help" data-i18n="Доступы Chrome не переносятся автоматически. После импорта выдайте недостающие доступы отдельной кнопкой. Подмены останутся выключенными.">Chrome access is not transferred automatically. Grant missing access with the separate button after importing. Overrides will remain off.</p>
           <ul id="config-preview-hints" class="config-origins" hidden=""></ul>
           <p id="config-all-granted-note" class="help" hidden="" data-i18n="Режим всех доступных сайтов использует текущие разрешения этого Chrome, включая адреса вне файла. Импорт не отзывает существующие доступы.">All-sites mode uses this Chrome's current permissions, including addresses outside the file. Import does not revoke existing access.</p>
@@ -118,11 +138,16 @@
           <button id="grant-config-access" class="secondary-button" type="button" disabled="" data-i18n="Выдать недостающие доступы">Grant missing access</button>
         </div>
         <p id="config-feedback" class="feedback" role="status" aria-live="polite"></p>
+        </fieldset>
       </section>
-      <section class="panel" aria-labelledby="capability-title">
-        <h2 id="capability-title" data-i18n="Проверка Chrome">Chrome compatibility</h2>
-        <p class="help" data-i18n="Перед первым применением загрузите полный отчёт проверки совместимости из Oboro Check. Он подтверждает работу расширения до запуска скриптов сайта в вашей версии Chrome. Ошибка или неполный отчёт оставляют подмены выключенными.">Before applying for the first time, import a full compatibility report from Oboro Check. It verifies that the extension runs before site scripts in your Chrome version. Overrides remain off if the report fails or is incomplete.</p>
-        <label class="report-file"><span data-i18n="Отчёт проверки (JSON)">Compatibility report (JSON)</span><input id="capability-report" type="file" accept="application/json,.json"></label>
+      <section id="chrome-diagnostics-panel" class="panel disabled-panel" aria-labelledby="capability-title" aria-disabled="true" inert="">
+        <fieldset class="disabled-panel-content" disabled="">
+        <h2 id="capability-title" data-i18n="Диагностика Chrome">Chrome diagnostics</h2>
+        <p class="help" data-i18n="Перед применением oboro автоматически проверяет API Chrome. Статус применения подтверждается ответами перезагруженных страниц.">Before applying, oboro automatically checks Chrome APIs. Reloaded pages report whether the profile was applied.</p>
+        <details><summary data-i18n="Дополнительный отчёт Oboro Check">Optional Oboro Check report</summary>
+          <p class="help" data-i18n="Отчёт тестового стенда можно загрузить для диагностики. Для обычного применения профиля он не требуется.">You can import a test fixture report for diagnostics. It is optional for normal profile use.</p>
+          <label class="report-file"><span data-i18n="Отчёт проверки (JSON)">Compatibility report (JSON)</span><input id="capability-report" type="file" accept="application/json,.json"></label>
+        </details>
         <button id="inspect-capabilities" class="secondary-button" type="button" data-i18n="Проверить доступность механизмов">Check available mechanisms</button>
         <h3 class="coverage-heading" data-i18n="Покрытие документов">Document coverage</h3>
         <p class="help" data-i18n="Показаны только наблюдавшиеся документы. Диагностика не доказывает отсутствие всех утечек. Возврат из BFCache не применяет новую версию профиля.">Only observed documents are shown. Diagnostics do not prove the absence of all leaks. Returning from BFCache does not apply a new profile revision.</p>
@@ -130,6 +155,7 @@
         <p class="help" data-i18n="Геонаблюдения останавливаются при уходе страницы. После возврата из кэша для их возобновления может понадобиться перезагрузка.">Geolocation watches stop when the page is left. A reload may be needed to resume them after returning from cache.</p>
         <div id="document-coverage" class="document-coverage" aria-live="polite" data-i18n="Загрузка…">Loading…</div>
         <details><summary data-i18n="Технический отчёт документов и версий">Technical document and revision report</summary><pre id="activation-diagnostics" class="diagnostic-output"></pre></details>
+        </fieldset>
       </section>
       <footer class="footer"><span data-i18n="Настройки хранятся локально">Settings are stored locally</span><span>oboro · v<span id="version">0.0.1</span></span></footer>
     </main>

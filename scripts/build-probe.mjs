@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { copyBrandAssets } from "./lib/brand-assets.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const staging = path.join(root, ".probe-staging");
@@ -32,6 +33,7 @@ try {
   ]) {
     await cp(path.join(root, source), path.join(staging, target), { recursive: true });
   }
+  await copyBrandAssets(root, staging);
   await rm(output, { recursive: true, force: true });
   await rename(staging, output);
   console.log("Диагностическая сборка: dist-probe/. Обычная сборка dist/ не изменена.");

@@ -138,21 +138,21 @@ test("dynamic save results preserve user names and retranslate after language sw
   assert.equal(ui.snapshot().regionalProfile.name, name);
 });
 
-test("English runtime reasons retain the Chrome compatibility gate; switching localizes existing errors", async t => {
-  const ui = optionsPage({ profile: exampleProfile(), policy: testSitePolicy(), origins: ["https://example.com/*"], language: null });
+test("English API availability reasons and existing errors switch language in place", async t => {
+  const ui = optionsPage({ profile: exampleProfile(), policy: testSitePolicy(), origins: ["https://example.com/*"], language: null, userScriptsAvailable: false });
   t.after(ui.close); await ui.flush();
   ui.click("#apply-profile"); await ui.flush();
-  assert.match(ui.query("#activation-details").textContent, /Import a full compatibility report/);
+  assert.match(ui.query("#activation-details").textContent, /Allow User Scripts/);
   assert.doesNotMatch(ui.query("#activation-details").textContent, /[А-Яа-яЁё]/);
   assert.equal(ui.installed().main.length, 0);
   change(ui, "ru");
-  assert.match(ui.query("#activation-details").textContent, /Импортируйте полный отчёт/);
+  assert.match(ui.query("#activation-details").textContent, /Разрешить пользовательские скрипты/);
   change(ui, "en");
   assert.match(ui.query("#status-label").textContent, /Limited/);
   ui.query('#site-form [name="host"]').value = "https://invalid.example/path";
   ui.submit("#site-form");
-  assert.match(ui.query("#site-feedback").textContent, /Enter an exact host/);
-  change(ui, "ru"); assert.match(ui.query("#site-feedback").textContent, /Укажите точный хост/);
+  assert.match(ui.query(".site-domain-error").textContent, /Enter an exact host/);
+  change(ui, "ru"); assert.match(ui.query(".site-domain-error").textContent, /Укажите точный хост/);
 
   const active = optionsPage({ profile: exampleProfile(), policy: testSitePolicy(), origins: ["https://example.com/*"], proof: true, language: null });
   t.after(active.close); await active.flush(); active.click("#apply-profile"); await active.flush();

@@ -1,5 +1,6 @@
 import { assessEvidence } from "../probe/evidence";
 import { readChromeEnvironment } from "../probe/capabilities";
+import { readMainScripts, UserScriptsUnavailableError } from "./user-scripts";
 
 export const CAPABILITY_EVIDENCE_KEY = "capabilityEvidence";
 export interface CapabilityCertificate { schemaVersion: 1; chromeVersion: string; verifiedAt: string; sourceExtensionId: string; }
@@ -27,14 +28,14 @@ export function validateCapabilityEvidence(value: unknown, chromeVersion: string
 export async function inspectProductCapabilities() {
   const environment = await readChromeEnvironment();
   const reasons: string[] = [];
+  let userScriptsAvailable = false;
   for (const [label, test] of [
-    ["userScripts / Allow User Scripts", () => chrome.userScripts.getScripts()],
+    ["userScripts / Allow User Scripts", async () => { await readMainScripts(); userScriptsAvailable = true; }],
     ["DNR", () => chrome.declarativeNetRequest.getDynamicRules()],
     ["Изолированный диагностический канал", () => chrome.scripting.getRegisteredContentScripts()],
     ["Реестр документов", () => { if (!chrome.webNavigation?.getAllFrames) throw new Error("webNavigation unavailable"); return Promise.resolve(); }]
   ] as const) {
-    try { await test(); } catch { reasons.push(`Недоступен ${label}.`); }
+    try { await test(); } catch (error) { reasons.push(error instanceof UserScriptsUnavailableError ? error.message : `Недоступен ${label}.`); }
   }
-  if (!environment.exactChromeVersion) reasons.push("Не получена точная версия Google Chrome.");
-  return { environment, available: reasons.length === 0, reasons };
+  return { environment, available: reasons.length === 0, userScriptsAvailable, reasons };
 }

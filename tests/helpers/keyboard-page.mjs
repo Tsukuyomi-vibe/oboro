@@ -1,6 +1,8 @@
 import {runtimePage} from "./runtime-page.mjs";
 
-// Realm-local WebIDL-shaped test double. This is not native Chrome acceptance.
+// Default Keyboard shape follows Chromium's non-EventTarget IDL. The optional
+// eventful variant exercises browsers implementing the draft layoutchange API.
+// This test double is not native Chrome acceptance.
 export const nativeKeyboardFixture=String.raw`
   const maps=new WeakMap(); const token={};
   const entries=[['KeyY','native-y'],['KeyZ','native-z'],['Space',' '],['NativeOnly','native-entry']];
@@ -18,7 +20,7 @@ export const nativeKeyboardFixture=String.raw`
   }
   Object.defineProperty(KeyboardLayoutMap.prototype,Symbol.iterator,{value:KeyboardLayoutMap.prototype.entries,writable:true,configurable:true});
   Object.defineProperty(KeyboardLayoutMap.prototype,Symbol.toStringTag,{value:'KeyboardLayoutMap',configurable:true});
-  class Keyboard extends EventTarget {
+  class Keyboard extends (globalThis.keyboardEventsSupported ? EventTarget : Object) {
     getLayoutMap(){
       if(this!==navigator.keyboard)return Promise.reject(new TypeError('Illegal invocation'));
       nativeKeyboardCalls++;
@@ -31,6 +33,7 @@ export const nativeKeyboardFixture=String.raw`
     lock(){return Promise.resolve('native-lock')}
     unlock(){return 'native-unlock'}
   }
+  if(!globalThis.keyboardEventsSupported)delete Keyboard.prototype.onlayoutchange;
   globalThis.Keyboard=Keyboard; globalThis.KeyboardLayoutMap=KeyboardLayoutMap;
   Object.defineProperty(Navigator.prototype,'keyboard',{get(){if(this!==navigator)throw new TypeError('Illegal invocation');return keyboard},configurable:true});
   const keyboard=new Keyboard();
@@ -44,6 +47,6 @@ export const nativeKeyboardFixture=String.raw`
   globalThis.originalKeyboardEvent=KeyboardEvent;globalThis.originalCompositionEvent=CompositionEvent;
   globalThis.isSecureContext=true;
 `;
-export function keyboardPage({layout="de-qwertz",extra="",...options}={}){
-  return runtimePage({...options,keyboardLayout:layout,globals:{EventTarget,Event,DOMException,...options.globals},beforeRuntime:nativeKeyboardFixture,extra});
+export function keyboardPage({layout="de-qwertz",extra="",events=false,...options}={}){
+  return runtimePage({...options,keyboardLayout:layout,globals:{EventTarget,Event,DOMException,...options.globals,keyboardEventsSupported:events},beforeRuntime:nativeKeyboardFixture,extra});
 }

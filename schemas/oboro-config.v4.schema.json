@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:oboro:config:4",
+  "title": "oboro configuration v4",
+  "description": "Coordinate-only sparse configuration with the bundled country keyboard catalogue. Older v1/v2/v3 files remain importable.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "schemaVersion",
+    "oboroVersion",
+    "config",
+    "permissionHints"
+  ],
+  "properties": {
+    "format": {
+      "const": "oboro-config"
+    },
+    "schemaVersion": {
+      "const": 4
+    },
+    "oboroVersion": {
+      "type": "string",
+      "pattern": "^\\d{1,5}(?:\\.\\d{1,5}){1,3}$",
+      "description": "Exporter manifest.version. The 0.0.1 marker distinguishes current v1 exports from the original full v1 compatibility shape; supported sparse settings are accepted across exporter versions."
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile",
+        "sitePolicy",
+        "ui"
+      ],
+      "properties": {
+        "profile": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/profile"
+            }
+          ]
+        },
+        "sitePolicy": {
+          "$ref": "#/$defs/sitePolicy"
+        },
+        "ui": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "language",
+            "theme"
+          ],
+          "properties": {
+            "language": {
+              "enum": [
+                "en",
+                "ru"
+              ]
+            },
+            "theme": {
+              "enum": [
+                "system",
+                "light",
+                "dark"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "permissionHints": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origins"
+      ],
+      "properties": {
+        "origins": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "type": "string",
+            "maxLength": 512,
+            "pattern": "^https?://[^/]+/\\*$"
+          },
+          "description": "Informational HTTP/HTTPS host access hints. Import does not grant access. Duplicates are normalized."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "geolocation": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Only present latitude and longitude are replaced in native get/watch results. All other coordinates, timestamp, options and errors stay native. An empty object leaves the API untouched.",
+          "properties": {
+            "latitude": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "longitude": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            }
+          }
+        },
+        "languages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Omission keeps both navigator languages and Accept-Language native."
+        },
+        "locale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1
+        },
+        "keyboardLayout": {
+          "enum": [
+            "native",
+            "us-qwerty",
+            "de-qwertz",
+            "ru-jcuken",
+            "cldr-ar",
+            "cldr-ar-azerty",
+            "cldr-az-extended",
+            "cldr-be",
+            "cldr-bg",
+            "cldr-bn",
+            "cldr-cs",
+            "cldr-da",
+            "cldr-de-ch",
+            "cldr-dz",
+            "cldr-el",
+            "cldr-en-gb",
+            "cldr-en-in",
+            "cldr-es",
+            "cldr-es-419",
+            "cldr-et",
+            "cldr-fa-extended",
+            "cldr-fi",
+            "cldr-fo",
+            "cldr-fr",
+            "cldr-fr-be",
+            "cldr-fr-ca",
+            "cldr-fr-ch",
+            "cldr-he",
+            "cldr-hu",
+            "cldr-hy",
+            "cldr-is",
+            "cldr-it",
+            "cldr-ja",
+            "cldr-ka",
+            "cldr-kk",
+            "cldr-kl",
+            "cldr-km",
+            "cldr-ko",
+            "cldr-ky",
+            "cldr-lb",
+            "cldr-lo",
+            "cldr-lt",
+            "cldr-lv",
+            "cldr-mk",
+            "cldr-mn",
+            "cldr-mt",
+            "cldr-my",
+            "cldr-nb",
+            "cldr-ne",
+            "cldr-nl",
+            "cldr-nl-be",
+            "cldr-pl-extended",
+            "cldr-pt",
+            "cldr-pt-pt",
+            "cldr-ro",
+            "cldr-si",
+            "cldr-sk",
+            "cldr-sl",
+            "cldr-sq",
+            "cldr-sr",
+            "cldr-sr-latn",
+            "cldr-sv",
+            "cldr-tg",
+            "cldr-th",
+            "cldr-tk",
+            "cldr-tr",
+            "cldr-uk",
+            "cldr-ur",
+            "cldr-vi",
+            "cldr-zh",
+            "cldr-zh-hk",
+            "cldr-zh-hant",
+            "cldr-zh-mo",
+            "cldr-zh-sg"
+          ],
+          "default": "native",
+          "description": "The native marker preserves each receiving PC's map; it contains no captured keys."
+        }
+      }
+    },
+    "siteRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "host",
+        "schemes",
+        "includeSubdomains"
+      ],
+      "properties": {
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schemes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "http",
+              "https"
+            ]
+          }
+        },
+        "includeSubdomains": {
+          "type": "boolean"
+        }
+      }
+    },
+    "sitePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "include",
+        "exclude"
+      ],
+      "properties": {
+        "mode": {
+          "enum": [
+            "selected_sites",
+            "all_granted_sites"
+          ]
+        },
+        "include": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/siteRule"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "#/$defs/siteRule"
+          }
+        }
+      }
+    }
+  }
+}

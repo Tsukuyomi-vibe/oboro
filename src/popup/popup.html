@@ -3,6 +3,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>oboro</title>
     <script src="../ui/theme.js"></script><script src="../ui/language.js"></script>
+    <link rel="icon" href="../assets/oboro.ico" type="image/x-icon" sizes="16x16 24x24 32x32 48x48 64x64 128x128 256x256">
     <link rel="stylesheet" href="../ui/theme.css">
     <link rel="stylesheet" href="../ui/styles.css">
     <script type="module" src="popup.js"></script>
@@ -10,7 +11,7 @@
   <body class="popup">
     <main class="popup-content">
       <header class="brand">
-        <span class="brand-mark" aria-hidden="true">o</span>
+        <img class="brand-mark" src="../assets/icons/icon-128.png" srcset="../assets/icons/icon-256.png 2x" alt="" width="48" height="48">
         <div>
           <p class="brand-name">oboro</p>
           <h1 data-i18n="Ваш регион в браузере">Your region in the browser</h1>
@@ -33,6 +34,17 @@
 
       <button id="select-current-site" class="secondary-button" type="button" disabled="" data-i18n="Определение текущего сайта…">Checking the current site…</button>
       <button id="open-options" class="primary-button" type="button"><span data-i18n="Открыть настройки">Open settings</span><span aria-hidden="true">↗</span></button>
+      <button id="open-extension-settings" class="secondary-button" type="button" hidden="" data-i18n="Открыть настройки oboro в Chrome">Open oboro settings in Chrome</button>
+
+      <section id="webrtc-panel" class="status-card" aria-labelledby="webrtc-title">
+        <h2 id="webrtc-title" data-i18n="Защита WebRTC/UDP">WebRTC/UDP protection</h2>
+        <div class="toggle-row"><label for="webrtc-enabled" class="field-title" data-i18n="Блокировать UDP WebRTC вне прокси">Block WebRTC UDP outside a proxy</label><input id="webrtc-enabled" class="switch" type="checkbox" role="switch" aria-describedby="webrtc-help webrtc-details" disabled=""></div>
+        <p class="status"><span class="status-dot" aria-hidden="true"></span><span id="webrtc-status" data-i18n="Загрузка…">Loading…</span></p>
+        <p id="webrtc-help" class="help" data-i18n="Для всех сайтов этого профиля Chrome. Работает независимо от общего выключателя. Может повлиять на звонки.">For all sites in this Chrome profile. Works independently of the master switch. May affect calls.</p>
+        <p id="webrtc-details" class="help" role="status" aria-live="polite"></p>
+        <button id="webrtc-retry" class="secondary-button" type="button" hidden="" data-i18n="Разрешить и включить">Allow and enable</button>
+        <p id="webrtc-feedback" class="feedback" role="status" aria-live="polite"></p>
+      </section>
       <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
       <footer class="footer">
         <div class="interface-controls"><label class="language-control"><span data-i18n="Язык">Language</span><select data-language-select="" aria-describedby="language-feedback"><option value="en" selected="">English</option><option value="ru">Русский</option></select></label><label class="theme-control"><span data-i18n="Тема">Theme</span><select data-theme-select="" aria-describedby="theme-feedback"><option value="system" data-i18n="Как в системе">System</option><option value="light" data-i18n="Светлая">Light</option><option value="dark" data-i18n="Тёмная">Dark</option></select></label></div>

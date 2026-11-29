@@ -1,7 +1,9 @@
 import { parseProfileDraft, parseLegacyProfileDraft, parseRegionalProfile, profileToDraft } from "../profile/validation";
 import { normalizeHost, parseSitePolicyDraft } from "../sites/policy";
+import { parseWebRtcPreferences } from "../privacy/webrtc";
 import {
-  CONFIG_FORMAT, CONFIG_SCHEMA_VERSION, MAX_CONFIG_BYTES, ConfigurationError,
+  CONFIG_FORMAT, MAX_CONFIG_BYTES, ConfigurationError,
+  configurationSchemaVersion,
   type ConfigurationFile, type DecodedConfiguration, type PermissionHints, type UiPreferences, type UiRestoreRecord
 } from "./types";
 
@@ -51,26 +53,37 @@ export function parseUiRestore(value: unknown): UiRestoreRecord | null {
   }
   return Object.freeze({ schemaVersion: 1, token: record.token, ui: parseUiPreferences(record.ui) });
 }
-const MAX_READABLE_CONFIG_SCHEMA_VERSION = 3;
+const MAX_READABLE_CONFIG_SCHEMA_VERSION = 5;
 function hasRetiredGeolocationSettings(value: unknown): boolean {
   if (typeof value !== "object" || value === null || !("geolocation" in value)) return false;
   const geo = value.geolocation;
   return typeof geo === "object" && geo !== null && ["accuracy", "altitude", "altitudeAccuracy", "speed", "heading"].some((key) => Object.hasOwn(geo, key));
 }
-function readVersion(value: unknown, version: 1 | 2 | 3): ConfigurationFile {
+function readVersion(value: unknown, version: 1 | 2 | 3 | 4 | 5): ConfigurationFile {
   const root = configObject(value, ["format", "schemaVersion", "oboroVersion", "config", "permissionHints"]);
   if (root.format !== CONFIG_FORMAT || root.schemaVersion !== version || typeof root.oboroVersion !== "string" ||
       !/^\d{1,5}(?:\.\d{1,5}){1,3}$/.test(root.oboroVersion) || root.oboroVersion.split(".").some((part) => Number(part) > 65535)) {
     throw new ConfigurationError("INVALID_CONFIG", "В конфигурации отсутствует корректная версия oboro.");
   }
-  const config = configObject(root.config, ["profile", "sitePolicy", "ui"]);
+  const config = configObject(root.config, ["profile", "sitePolicy", "ui", ...(version >= 5 ? ["webRtc"] : [])]);
+  let webRtc;
+  if (version >= 5) {
+    const value = configObject(config.webRtc, ["blockNonProxiedUdp"]);
+    try { webRtc = parseWebRtcPreferences(value); }
+    catch { throw new ConfigurationError("INVALID_CONFIG", "Некорректная настройка защиты WebRTC/UDP."); }
+  }
   // The user restarted portable numbering at v1 in oboro 0.0.1. Preserve
   // imports of the old full v1 shape without making its retired fields valid
   // in a new 0.0.1 file. Supported sparse fields never depend on app version.
   const legacyVersion = version === 2 ? 2 : version === 1 && root.oboroVersion !== "0.0.1" && hasRetiredGeolocationSettings(config.profile) ? 1 : null;
+  const profile = config.profile === null ? null : legacyVersion === null ? parseProfileDraft(config.profile) : parseLegacyProfileDraft(config.profile, legacyVersion);
+  if (version < 4 && profile && configurationSchemaVersion(profile) === 4) {
+    throw new ConfigurationError("INVALID_CONFIG", "Для этой карты раскладки требуется формат конфигурации v4.");
+  }
   return Object.freeze({
-    format: CONFIG_FORMAT, schemaVersion: CONFIG_SCHEMA_VERSION, oboroVersion: root.oboroVersion,
-    config: Object.freeze({ profile: config.profile === null ? null : legacyVersion === null ? parseProfileDraft(config.profile) : parseLegacyProfileDraft(config.profile, legacyVersion), sitePolicy: parseSitePolicyDraft(config.sitePolicy), ui: parseUiPreferences(config.ui) }),
+    format: CONFIG_FORMAT, schemaVersion: configurationSchemaVersion(profile, webRtc), oboroVersion: root.oboroVersion,
+    config: Object.freeze({ profile, sitePolicy: parseSitePolicyDraft(config.sitePolicy), ui: parseUiPreferences(config.ui),
+      ...(webRtc?.blockNonProxiedUdp ? { webRtc } : {}) }),
     permissionHints: parsePermissionHints(root.permissionHints)
   });
 }
@@ -80,7 +93,9 @@ function readVersion(value: unknown, version: 1 | 2 | 3): ConfigurationFile {
 const READERS: Readonly<Record<number, (value: unknown) => ConfigurationFile>> = Object.freeze({
   1: (value) => readVersion(value, 1),
   2: (value) => readVersion(value, 2),
-  3: (value) => readVersion(value, 3) // Only latitude and longitude can be overridden.
+  3: (value) => readVersion(value, 3),
+  4: (value) => readVersion(value, 4), // Adds the offline catalogue's keyboard maps.
+  5: (value) => readVersion(value, 5) // Adds the independent, profile-wide WebRTC preference.
 });
 export function readConfigurationFile(value: unknown): ConfigurationFile {
   if (typeof value !== "object" || value === null || !("format" in value) || value.format !== CONFIG_FORMAT || !("schemaVersion" in value)) {

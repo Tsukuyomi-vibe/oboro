@@ -18,6 +18,55 @@ const migratedFixture = clone(fixture); migratedFixture.schemaVersion = 1;
 migratedFixture.config.profile.geolocation = { latitude: 52.52, longitude: 13.405 };
 const ui = () => ({ language: "en", theme: "system" });
 const code = expected => error => error?.code === expected;
+const webRtcFixture = JSON.parse(await readFile(new URL("./fixtures/config/v5.json", import.meta.url), "utf8"));
+
+test("configuration v5 round-trips the WebRTC request; old schemas reject the new field", async () => {
+  assert.deepEqual(api.readConfigurationFile(webRtcFixture), webRtcFixture);
+  assert.deepEqual(JSON.parse(api.serializeConfiguration(webRtcFixture)), webRtcFixture);
+  for (const invalid of [undefined, null, {}, { blockNonProxiedUdp: "true" }, { blockNonProxiedUdp: true, ip: "example" }]) {
+    const source = clone(webRtcFixture); source.config.webRtc = invalid;
+    assert.throws(() => api.readConfigurationFile(source), code("INVALID_CONFIG"));
+  }
+  for (const schemaVersion of [1, 2, 3, 4]) {
+    assert.throws(() => api.readConfigurationFile({ ...webRtcFixture, schemaVersion }), code("INVALID_CONFIG"));
+  }
+  const b = backend(), preview = await b.service.preview(JSON.stringify(webRtcFixture), ui());
+  assert.equal(preview.sourceSchemaVersion, 5); assert.equal(b.writes.length, 0);
+  await b.service.import(preview.id);
+  assert.deepEqual(b.data.webRtcProtection, { blockNonProxiedUdp: true });
+  const exported = await b.service.export(ui());
+  assert.equal(exported.schemaVersion, 5); assert.equal(exported.oboroVersion, "0.3.1");
+  assert.deepEqual(exported.config.webRtc, webRtcFixture.config.webRtc); assert.deepEqual(b.grants, []);
+  const disabled = clone(webRtcFixture); disabled.config.webRtc.blockNonProxiedUdp = false;
+  assert.equal(api.readConfigurationFile(disabled).schemaVersion, 1);
+});
+
+test("old full configurations disable oboro's WebRTC rule while standalone profiles preserve it", async () => {
+  const b = backend({ webRtcProtection: { blockNonProxiedUdp: true } });
+  let preview = await b.service.preview(JSON.stringify(legacy), ui());
+  assert.deepEqual(preview.current.webRtc, { blockNonProxiedUdp: true });
+  assert.deepEqual(preview.proposed.webRtc, { blockNonProxiedUdp: true });
+  await b.service.import(preview.id);
+  assert.equal(b.data.webRtcProtection.blockNonProxiedUdp, true);
+  preview = await b.service.preview(JSON.stringify(fixture), ui());
+  assert.equal(preview.proposed.webRtc, undefined);
+  await b.service.import(preview.id);
+  assert.equal(b.data.webRtcProtection.blockNonProxiedUdp, false);
+  assert.equal((await b.service.export(ui())).schemaVersion, 1);
+});
+
+test("WebRTC changes invalidate config previews and failed imports roll the request back coherently", async () => {
+  const b = backend({ webRtcProtection: { blockNonProxiedUdp: true } });
+  const preview = await b.service.preview(JSON.stringify(fixture), ui());
+  b.data.webRtcProtection.blockNonProxiedUdp = false;
+  await assert.rejects(b.service.import(preview.id), code("CONFIG_CONFLICT"));
+  b.data.webRtcProtection.blockNonProxiedUdp = true;
+  const second = await b.service.preview(JSON.stringify(fixture), ui());
+  b.faults.mode = "after"; b.faults.remaining = 1;
+  await assert.rejects(b.service.import(second.id), code("CONFIG_IMPORT_FAILED"));
+  assert.equal(b.data.webRtcProtection.blockNonProxiedUdp, true);
+  assert.equal(b.data.configurationImportJournal, null);
+});
 
 function backend(initial = {}) {
   const data = clone(initial), writes = [], grants = [];
@@ -70,7 +119,7 @@ test("configuration versions: app version is required provenance, newer app/same
     const config = fresh(); config.oboroVersion = version;
     assert.throws(() => api.decodeConfiguration(JSON.stringify(config)), code("INVALID_CONFIG"));
   }
-  const future = fresh(); future.schemaVersion = 4;
+  const future = fresh(); future.schemaVersion = 6;
   assert.throws(() => api.decodeConfiguration(JSON.stringify(future)), code("CONFIG_TOO_NEW"));
 });
 
@@ -145,7 +194,7 @@ test("import preview does not write, disable, grant or replace anything on inval
   const preview = await b.service.preview(JSON.stringify(fixture), ui());
   assert.equal(preview.kind, "configuration"); assert.equal(preview.current.profile, null);
   assert.equal(preview.proposed.profile.name, fixture.config.profile.name);
-  const future = fresh(); future.schemaVersion = 4;
+  const future = fresh(); future.schemaVersion = 6;
   await assert.rejects(b.service.preview(JSON.stringify(future), ui()), code("CONFIG_TOO_NEW"));
   assert.deepEqual(b.data, before); assert.equal(b.writes.length, 0); assert.equal(b.disabled(), 0); assert.deepEqual(b.grants, []);
 });

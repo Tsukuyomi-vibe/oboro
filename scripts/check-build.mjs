@@ -2,17 +2,19 @@ import assert from "node:assert/strict";
 import { access, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkBrandAssets } from "./lib/brand-assets.mjs";
 
 const output = fileURLToPath(new URL("../dist/", import.meta.url));
 const manifest = JSON.parse(await readFile(path.join(output, "manifest.json"), "utf8"));
+await checkBrandAssets(fileURLToPath(new URL("../", import.meta.url)), output, manifest, [manifest.action.default_popup, manifest.options_ui.page]);
 
 assert.equal(manifest.manifest_version, 3);
 assert.equal(manifest.background.type, "module");
 assert.deepEqual(manifest.permissions, ["storage", "activeTab", "userScripts", "scripting", "declarativeNetRequestWithHostAccess", "webNavigation"]);
 assert.deepEqual(manifest.optional_host_permissions, ["http://*/*", "https://*/*"]);
+assert.deepEqual(manifest.optional_permissions, ["privacy"]);
 for (const field of [
   "host_permissions",
-  "optional_permissions",
   "content_scripts",
   "declarative_net_request",
   "web_accessible_resources"
@@ -25,6 +27,7 @@ await access(path.join(output, "ui/styles.css"));
 await access(path.join(output, "profile/profile-api.js"));
 await access(path.join(output, "runtime/bridge.js"));
 for (const name of ["temporal", "jsbi"]) await access(path.join(output, "third-party", name + "-LICENSE.txt"));
+for (const name of ["unicode-LICENSE.txt", "country-data-NOTICES.txt", "country-sources.json"]) await access(path.join(output, "third-party", name));
 
 for (const htmlPath of [manifest.action.default_popup, manifest.options_ui.page]) {
   const html = await readFile(path.join(output, htmlPath), "utf8");

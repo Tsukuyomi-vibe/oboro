@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { runtimeBundle } from "./runtime-build.mjs";
+import { copyBrandAssets } from "./lib/brand-assets.mjs";
 
 const root = path.resolve(fileURLToPath(new URL("../", import.meta.url)));
 const output = path.join(root, "dist");
@@ -61,6 +62,9 @@ try {
   }
 
   await mkdir(path.join(staging, "third-party"), { recursive: true });
+  await copyBrandAssets(root, staging);
+  await cp(path.join(source, "third-party"), path.join(staging, "third-party"), { recursive: true });
+  await cp(path.join(source, "countries/sources.json"), path.join(staging, "third-party/country-sources.json"));
   for (const [name, dependency] of [["temporal", "@js-temporal/polyfill"], ["jsbi", "jsbi"]]) {
     await cp(path.join(root, "node_modules", dependency, "LICENSE"), path.join(staging, "third-party", name + "-LICENSE.txt"));
   }

@@ -1,11 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { optionsPage, exampleProfile, testSitePolicy } from "./helpers/options-page.mjs";
+import { optionsPage as createOptionsPage, exampleProfile, testSitePolicy } from "./helpers/options-page.mjs";
+const optionsPage = (options = {}) => createOptionsPage({ ...options, enableUtilityPanels: true });
 
 const fixture = JSON.parse(await readFile(new URL("./fixtures/config/v1.json", import.meta.url), "utf8"));
 const partialFixture = JSON.parse(await readFile(new URL("./fixtures/config/v2.json", import.meta.url), "utf8"));
 const copy = value => JSON.parse(JSON.stringify(value));
+const webRtcFixture = JSON.parse(await readFile(new URL("./fixtures/config/v5.json", import.meta.url), "utf8"));
+
+test("v5 import previews the global WebRTC change and requires an explicit privacy grant on a new PC", async t => {
+  const ui = optionsPage({ language: null }); t.after(ui.close); await ui.flush();
+  await selectFile(ui, webRtcFixture);
+  assert.match(ui.query("#config-change-rows").textContent, /WebRTC/);
+  assert.equal(ui.query("#config-webrtc-note").hidden, false);
+  assert.equal(ui.calls.includes("permission.request"), false);
+  ui.click("#import-config-confirm"); await ui.flush();
+  assert.equal(ui.snapshot().webRtcProtection.blockNonProxiedUdp, true);
+  assert.equal(ui.query("#webrtc-status").textContent, "Limited");
+  assert.equal(ui.calls.includes("permission.request"), false);
+  ui.click("#webrtc-retry"); await ui.flush();
+  assert.equal(ui.query("#webrtc-status").textContent, "Blocking is active");
+  assert.equal(ui.query("#master-enabled").checked, false);
+});
+
+test("v5 import applies with an existing grant and old-config import releases oboro's override", async t => {
+  const ui = optionsPage({ privacyPermission: true, language: null }); t.after(ui.close); await ui.flush();
+  await selectFile(ui, webRtcFixture); ui.click("#import-config-confirm"); await ui.flush();
+  assert.equal(ui.query("#webrtc-status").textContent, "Blocking is active");
+  assert.equal(ui.webRtc.state.ownValue, "disable_non_proxied_udp");
+  assert.equal(ui.calls.includes("permission.request"), false);
+  await selectFile(ui, fixture); ui.click("#import-config-confirm"); await ui.flush();
+  assert.equal(ui.webRtc.state.ownValue, undefined);
+  assert.equal(ui.query("#webrtc-enabled").checked, false);
+});
 async function selectFile(ui, value, { size } = {}) {
   const text = typeof value === "string" ? value : JSON.stringify(value);
   const file = new ui.window.File([text], "config.json", { type: "application/json" });
@@ -120,9 +148,9 @@ test("configuration UI restores all settings, stays OFF, persists language/theme
   ui.click("#grant-config-access"); await ui.flush();
   assert.equal(ui.calls.filter(value => value === "permission.request").length, 1);
   assert.equal(ui.snapshot().activationState.enabled, false); assert.equal(ui.query("#config-access").hidden, true);
-  // The existing mandatory Chrome evidence gate still applies after restoration.
+  // Applying still needs the separate user action and real document ACKs.
   ui.click("#apply-profile"); await ui.flush();
-  assert.equal(ui.installed().main.length, 0); assert.match(ui.query("#activation-details").textContent, /Импортируйте полный отчёт/);
+  assert.equal(ui.installed().main.length, 1); assert.equal(ui.snapshot().activationState.status, 'READY');
 
   const reopened = optionsPage({ initial: saved, uiStorage: Object.fromEntries(Object.entries(ui.window.localStorage)), language: null }); t.after(reopened.close); await reopened.flush();
   assert.equal(reopened.document.documentElement.lang, "ru"); assert.equal(reopened.document.documentElement.dataset.themePreference, "dark");
@@ -161,7 +189,7 @@ test("an interface RPC failure after a verified import is reported without claim
   ui.window.chrome.runtime.sendMessage = message => message.operation === "config.uiRestore" ? Promise.reject(Error("synthetic transport failure")) : send(message);
   ui.click("#import-config-confirm"); await ui.flush();
   assert.equal(ui.snapshot().regionalProfile.name, fixture.config.profile.name);
-  assert.match(ui.query("#config-feedback").textContent, /Configuration restored and overrides are off.*reopen settings/);
+  assert.match(ui.query("#config-feedback").textContent, /Configuration restored and regional overrides are off.*reopen settings/);
   const reopened = optionsPage({ initial: ui.snapshot(), language: null }); t.after(reopened.close); await reopened.flush();
   assert.equal(reopened.document.documentElement.lang, "ru"); assert.equal(reopened.document.documentElement.dataset.themePreference, "dark");
 });
@@ -177,20 +205,20 @@ test("legacy profile import preserves site policy and chosen interface preferenc
   assert.equal(ui.document.documentElement.dataset.themePreference, "light"); assert.equal(ui.snapshot().regionalProfile.keyboardLayout, "native");
 });
 
-test("dirty profile/mode drafts block replacement and remain in their forms", async t => {
+test("dirty profile/site drafts block replacement and remain in their forms", async t => {
   const ui = optionsPage({ profile: exampleProfile(), policy: testSitePolicy(), language: null }); t.after(ui.close); await ui.flush();
   await selectFile(ui, fixture); ui.set("name", "keep my draft");
   assert.equal(ui.query("#import-config-confirm").disabled, true); assert.equal(ui.query("#config-draft-hint").hidden, false);
   const before = ui.snapshot(); ui.click("#import-config-confirm"); await ui.flush();
   assert.deepEqual(ui.snapshot(), before); assert.equal(ui.query('[name="name"]').value, "keep my draft");
   ui.click("#reload-profile"); await ui.flush(); assert.equal(ui.query("#import-config-confirm").disabled, false);
-  ui.changeMode("all_granted_sites"); assert.equal(ui.query("#import-config-confirm").disabled, true);
+  ui.siteField(0, "host", "my-draft.example"); assert.equal(ui.query("#import-config-confirm").disabled, true);
   assert.equal(ui.query("#export-config").disabled, false);
 });
 
 test("invalid/future files and conflicting previews never overwrite settings", async t => {
   const ui = optionsPage({ profile: exampleProfile(), language: null }); t.after(ui.close); await ui.flush();
-  const before = ui.snapshot(); const future = copy(fixture); future.schemaVersion = 4;
+  const before = ui.snapshot(); const future = copy(fixture); future.schemaVersion = 6;
   await selectFile(ui, future); assert.match(ui.query("#config-feedback").textContent, /newer configuration format/);
   assert.equal(ui.query("#config-preview").hidden, true); assert.deepEqual(ui.snapshot(), before);
   await selectFile(ui, "{invalid"); assert.match(ui.query("#config-feedback").textContent, /Could not read/); assert.deepEqual(ui.snapshot(), before);

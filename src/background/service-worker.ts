@@ -13,8 +13,10 @@ import { FRAME_CHANNEL } from "../runtime/types";
 import { httpUrl, resolveSite } from "../sites/policy";
 import { ConfigurationService } from "../config/service";
 import { ConfigurationError } from "../config/types";
+import { WebRtcProtection, WEBRTC_PREFERENCES_KEY } from "../privacy/webrtc";
 
 const queue = new ConfigurationQueue();
+const webRtc = new WebRtcProtection(chrome.storage.local);
 const sessionStorage = chrome.storage.session ?? { get: async () => ({}), set: async () => { throw new Error("Session storage unavailable"); } };
 const frames = new FrameRegistry(sessionStorage);
 let coordinator: ActivationCoordinator;
@@ -33,11 +35,12 @@ const configurations = new ConfigurationService({
   id: () => crypto.randomUUID(), version: () => chrome.runtime.getManifest().version
 });
 let bootError: unknown = null;
-const boot = queue.run(async () => { await coordinator.initialize(); await configurations.recover(); }).catch((error: unknown) => { bootError = error; });
+const boot = queue.run(async () => { await coordinator.initialize(); await configurations.recover(); await webRtc.reconcile(); }).catch((error: unknown) => { bootError = error; });
 const execute = <T>(action: () => Promise<T>): Promise<T> => queue.run(async () => {
   await boot;
   if (bootError) throw new Error("Не удалось прочитать состояние расширения. Перезагрузите расширение.");
   await configurations.recover();
+  await webRtc.reconcile();
   return action();
 });
 const wrap = (handler: ControlHandler): ControlHandler => (input) => execute(() => handler(input));
@@ -50,7 +53,9 @@ chrome.runtime.onMessage.addListener(createProfileMessageListener(profiles, chro
 chrome.runtime.onMessage.addListener(createControlListener({
   "config.export": configOperation(["ui"], (input) => configurations.export(input.ui)),
   "config.preview": configOperation(["text", "ui"], (input) => configurations.preview(input.text, input.ui)),
-  "config.import": configOperation(["previewId"], (input) => configurations.import(input.previewId)),
+  "config.import": configOperation(["previewId"], async (input) => { const result = await configurations.import(input.previewId); await webRtc.reconcile(); return result; }),
+  "webrtc.state": configOperation([], () => webRtc.state()),
+  "webrtc.set": configOperation(["enabled"], (input) => webRtc.setEnabled(input.enabled)),
   "config.uiRestore": configOperation([], () => configurations.uiRestore()),
   "config.missingAccess": configOperation([], () => configurations.missingAccess()),
   "policy.load": wrap(() => sites.load()),
@@ -119,11 +124,14 @@ chrome.webNavigation?.onTabReplaced?.addListener((details) => {
     if (coordinator.activeSnapshot) await coordinator.reconcileAfterUpdate();
   }).catch(() => undefined);
 });
-for (const event of [chrome.permissions?.onAdded, chrome.permissions?.onRemoved]) event?.addListener(() => {
-  coordinator.environmentChanged();
-  void execute(() => coordinator.invalidate("Доступы Chrome изменились. Примените профиль повторно.")).catch(() => undefined);
+for (const event of [chrome.permissions?.onAdded, chrome.permissions?.onRemoved]) event?.addListener((permissions) => {
+  if (permissions.origins?.length) {
+    coordinator.environmentChanged();
+    void execute(() => coordinator.invalidate("Доступы Chrome изменились. Примените профиль повторно.")).catch(() => undefined);
+  } else if (permissions.permissions?.includes("privacy")) void execute(() => webRtc.reconcile()).catch(() => undefined);
 });
 chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area === "local" && changes[WEBRTC_PREFERENCES_KEY]) void execute(() => webRtc.reconcile()).catch(() => undefined);
   if (area === "local" && (coordinator.activeSnapshot || coordinator.view().phase !== "idle") && (changes.regionalProfile || changes.sitePolicy)) {
     coordinator.environmentChanged();
     void execute(() => coordinator.invalidate("Профиль или политика изменены; требуется повторное применение.")).catch(() => undefined);

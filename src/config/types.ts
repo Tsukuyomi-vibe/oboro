@@ -1,8 +1,17 @@
 import type { ProfileDraft } from "../profile/types";
 import type { SitePolicyDraft } from "../sites/policy";
+import { BASE_KEYBOARD_LAYOUT_IDS } from "../keyboard/layouts";
+import type { WebRtcPreferences } from "../privacy/webrtc";
 
 export const CONFIG_FORMAT = "oboro-config";
 export const CONFIG_SCHEMA_VERSION = 1 as const;
+export const EXTENDED_CONFIG_SCHEMA_VERSION = 4 as const;
+export const WEBRTC_CONFIG_SCHEMA_VERSION = 5 as const;
+export function configurationSchemaVersion(profile: ProfileDraft | null, webRtc?: WebRtcPreferences): 1 | 4 | 5 {
+  if (webRtc?.blockNonProxiedUdp) return WEBRTC_CONFIG_SCHEMA_VERSION;
+  return profile && !(BASE_KEYBOARD_LAYOUT_IDS as readonly string[]).includes(profile.keyboardLayout)
+    ? EXTENDED_CONFIG_SCHEMA_VERSION : CONFIG_SCHEMA_VERSION;
+}
 export const MAX_CONFIG_BYTES = 1_048_576;
 export const CONFIG_UI_RESTORE_KEY = "configurationUiRestore";
 export const CONFIG_PERMISSION_HINTS_KEY = "configurationPermissionHints";
@@ -17,11 +26,13 @@ export interface SavedConfiguration {
   readonly profile: ProfileDraft | null;
   readonly sitePolicy: SitePolicyDraft;
   readonly ui: UiPreferences;
+  /** Absent in v1-v4; absence means oboro's WebRTC rule is off. */
+  readonly webRtc?: WebRtcPreferences;
 }
 export interface PermissionHints { readonly origins: readonly string[]; }
 export interface ConfigurationFile {
   readonly format: typeof CONFIG_FORMAT;
-  readonly schemaVersion: typeof CONFIG_SCHEMA_VERSION;
+  readonly schemaVersion: typeof CONFIG_SCHEMA_VERSION | typeof EXTENDED_CONFIG_SCHEMA_VERSION | typeof WEBRTC_CONFIG_SCHEMA_VERSION;
   /** Version of the exporter, independent of the portable schema/storage revisions. */
   readonly oboroVersion: string;
   readonly config: SavedConfiguration;

@@ -122,3 +122,8 @@ id_dsa
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Local brand references; installable icon assets are derived into src/assets.
+/oboro-color.md
+/oboro-img-v1.png
+/oboro.ico

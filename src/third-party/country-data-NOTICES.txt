@@ -1,0 +1,32 @@
+oboro offline country presets, catalogue revision 2 (2026-11-29)
+
+GeoNames
+https://www.geonames.org/
+https://download.geonames.org/export/dump/readme.txt
+Cities, population ranks, country codes, geographic centres, time-zone IDs,
+language metadata and simplified country polygons are derived from GeoNames.
+Licensed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+oboro selects and normalizes records and prepares verified numeric coordinate
+intervals around the selected cities. Latitude/longitude values are generated
+locally inside those intervals; the installed catalogue contains no point list.
+Source hashes and coverage exceptions are in country-sources.json.
+
+Natural Earth
+https://www.naturalearthdata.com/
+https://www.naturalearthdata.com/about/terms-of-use/
+The 1:10m urban-areas layer is used during preparation to certify whole city
+coordinate rectangles, including their edges and enclosed polygon holes.
+Natural Earth data is in the public domain.
+
+Unicode CLDR 41
+https://unicode.org/Public/cldr/41/keyboards.zip
+The additional unmodified Windows PC keyboard maps are derived from CLDR 41.
+ISO physical positions are converted to KeyboardEvent.code names. The original
+US/German/Russian map IDs remain available. Labels use Unicode locale data.
+See unicode-LICENSE.txt for the Unicode licence.
+
+These geographic sources are generalized datasets. A small settlement absent
+from the urban layer uses a rectangle within 8 m of its recorded GeoNames centre,
+wholly checked against the source country polygon. Country language and desktop
+keyboard choices are explicit presets that the user can edit.

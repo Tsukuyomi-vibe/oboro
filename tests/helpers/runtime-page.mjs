@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { runtimeBundle } from "../../scripts/runtime-build.mjs";
 const source = await runtimeBundle(fileURLToPath(new URL("../../",import.meta.url)));
 const example = JSON.parse(await readFile(new URL("../../examples/berlin.regional-profile.json",import.meta.url),"utf8"));
-export function runtimePage({host="selected.test",locale="de-DE",timeZone="Europe/Berlin",keyboardLayout="native",extra="",beforeRuntime="",foreignDate=new Date(0),globals={},setupContext}={}) {
+export function runtimePage({host="selected.test",locale="de-DE",timeZone="Europe/Berlin",keyboardLayout="native",profileOverrides={},extra="",beforeRuntime="",foreignDate=new Date(0),globals={},setupContext}={}) {
   const context=vm.createContext({URL,setTimeout,clearTimeout,console,foreignDate,TextEncoder,crypto:globalThis.crypto,...globals});
   vm.runInContext(`
     class Navigator {
@@ -22,7 +22,7 @@ export function runtimePage({host="selected.test",locale="de-DE",timeZone="Europ
   setupContext?.(context);
   if(beforeRuntime)vm.runInContext(beforeRuntime,context);
   if(extra)vm.runInContext(extra,context);
-  const snapshot={activationId:"unit-time",signature:"unit-time-"+locale+timeZone+keyboardLayout,profile:{...example,locale,timeZone,keyboardLayout},
+  const snapshot={activationId:"unit-time",signature:"unit-time-"+locale+timeZone+keyboardLayout,profile:{...example,locale,timeZone,keyboardLayout,...profileOverrides},
     policy:{schemaVersion:1,policyRevision:1,mode:"selected_sites",include:[{host:"selected.test",schemes:["https"],includeSubdomains:false}],exclude:[]},
     grantedOrigins:["https://selected.test/*"],geolocationOneShot:false};
   vm.runInContext(source,context);

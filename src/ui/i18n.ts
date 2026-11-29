@@ -18,3 +18,8 @@ export function setPlainText(element: Element, value: string): void {
   if (window.oboroI18n) window.oboroI18n.setPlainText(element, value);
   else element.textContent = value;
 }
+export function setLocalizedText(element: Element, value: { readonly en: string; readonly ru: string }): void {
+  element.setAttribute("data-i18n-en", value.en);
+  element.setAttribute("data-i18n-ru", value.ru);
+  element.textContent = document.documentElement.lang === "ru" ? value.ru : value.en;
+}

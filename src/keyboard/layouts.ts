@@ -1,8 +1,11 @@
-export const KEYBOARD_LAYOUT_IDS = ["native", "us-qwerty", "de-qwertz", "ru-jcuken"] as const;
-export type KeyboardLayoutId = typeof KEYBOARD_LAYOUT_IDS[number];
+import countryLayouts from "./country-layouts.json";
+export const BASE_KEYBOARD_LAYOUT_IDS = ["native", "us-qwerty", "de-qwertz", "ru-jcuken"] as const;
+export type KeyboardLayoutId = typeof BASE_KEYBOARD_LAYOUT_IDS[number] | `cldr-${string}`;
+export const KEYBOARD_LAYOUT_IDS: readonly string[] = Object.freeze([...BASE_KEYBOARD_LAYOUT_IDS, ...countryLayouts.map(layout => layout.id)]);
 export interface KeyboardLayout {
   readonly id: KeyboardLayoutId;
   readonly label: string;
+  readonly labels?: { readonly en: string; readonly ru: string; };
   readonly entries: readonly (readonly [string, string])[];
 }
 
@@ -26,7 +29,11 @@ export const KEYBOARD_LAYOUTS: readonly KeyboardLayout[] = Object.freeze([
   Object.freeze({ id: "native" as const, label: "Системная карта (без подмены)", entries: Object.freeze([]) }),
   layout("us-qwerty", "Английская — US QWERTY", ["`1234567890-=", "qwertyuiop[]", "asdfghjkl;'\\", "\\zxcvbnm,./", " "]),
   layout("de-qwertz", "Немецкая — DE QWERTZ", ["^1234567890ß´", "qwertzuiopü+", "asdfghjklöä#", "<yxcvbnm,.-", " "]),
-  layout("ru-jcuken", "Русская — RU ЙЦУКЕН", ["ё1234567890-=", "йцукенгшщзхъ", "фывапролджэ\\", "\\ячсмитьбю.", " "])
+  layout("ru-jcuken", "Русская — RU ЙЦУКЕН", ["ё1234567890-=", "йцукенгшщзхъ", "фывапролджэ\\", "\\ячсмитьбю.", " "]),
+  ...countryLayouts.map(entry => Object.freeze({
+    id: entry.id as KeyboardLayoutId, label: entry.labels.en, labels: Object.freeze(entry.labels),
+    entries: Object.freeze(entry.entries.map(([code, value]) => Object.freeze([code!, value!] as const)))
+  }))
 ]);
 export function isKeyboardLayoutId(value: unknown): value is KeyboardLayoutId {
   return typeof value === "string" && (KEYBOARD_LAYOUT_IDS as readonly string[]).includes(value);

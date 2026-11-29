@@ -1,7 +1,8 @@
 export function auditCoreManifest(manifest){
   const expected=['storage','activeTab','userScripts','scripting','declarativeNetRequestWithHostAccess','webNavigation'];
   if(manifest.manifest_version!==3||JSON.stringify(manifest.permissions)!==JSON.stringify(expected))throw Error('Unexpected core permissions');
-  for(const key of ['host_permissions','optional_permissions','content_scripts','externally_connectable','web_accessible_resources','declarative_net_request'])if(manifest[key]!==undefined)throw Error('Unexpected core manifest surface: '+key);
+  for(const key of ['host_permissions','content_scripts','externally_connectable','web_accessible_resources','declarative_net_request'])if(manifest[key]!==undefined)throw Error('Unexpected core manifest surface: '+key);
+  if(JSON.stringify(manifest.optional_permissions)!==JSON.stringify(['privacy']))throw Error('Unexpected optional permissions');
   if(JSON.stringify(manifest.optional_host_permissions)!==JSON.stringify(['http://*/*','https://*/*']))throw Error('Unexpected optional host permissions');
   const csp=manifest.content_security_policy?.extension_pages??'';
   if(csp!=="script-src 'self'; object-src 'self'")throw Error('Unexpected script CSP');

@@ -4,13 +4,16 @@
   "description": "Language, geolocation, time and keyboard map profiles for selected sites. Built-in settings editor.",
   "version": "0.0.1",
   "minimum_chrome_version": "120",
+  "icons": { "16": "assets/icons/icon-16.png", "32": "assets/icons/icon-32.png", "48": "assets/icons/icon-48.png", "128": "assets/icons/icon-128.png", "256": "assets/icons/icon-256.png" },
   "permissions": ["storage", "activeTab", "userScripts", "scripting", "declarativeNetRequestWithHostAccess", "webNavigation"],
+  "optional_permissions": ["privacy"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background/service-worker.js",
     "type": "module"
   },
   "action": {
+    "default_icon": { "16": "assets/icons/icon-16.png", "24": "assets/icons/icon-24.png", "32": "assets/icons/icon-32.png" },
     "default_title": "oboro",
     "default_popup": "popup/popup.html"
   },

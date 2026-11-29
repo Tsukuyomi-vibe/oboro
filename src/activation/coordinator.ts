@@ -8,6 +8,7 @@ import { TIME_RUNTIME_LIMITATIONS } from "../runtime/types";
 import { CAPABILITY_EVIDENCE_KEY, validateCapabilityEvidence } from "./capabilities";
 import type { inspectProductCapabilities } from "./capabilities";
 import type { ActivationBackend } from "./backend";
+import { UserScriptsUnavailableError } from "./user-scripts";
 import type { FrameRegistry } from "./frames";
 import {
   ACTIVATION_JOURNAL_KEY, ACTIVATION_SNAPSHOT_KEY, parseActivationJournal, parseActivationSnapshot,
@@ -70,13 +71,11 @@ export class ActivationCoordinator {
     this.journal = journal;
   }
   private async check(snapshot: RuntimeSnapshot, epoch = this.epoch): Promise<void> {
-    const [rawProfile, rawPolicy, origins, capabilities, evidence] = await Promise.all([
+    const [rawProfile, rawPolicy, origins, capabilities] = await Promise.all([
       this.dependencies.loadProfile(), this.dependencies.loadPolicy(), this.dependencies.origins(),
-      this.dependencies.capabilities(), this.dependencies.storage.get(CAPABILITY_EVIDENCE_KEY)
+      this.dependencies.capabilities()
     ]);
     this.assertEpoch(epoch);
-    const record = evidence[CAPABILITY_EVIDENCE_KEY];
-    validateCapabilityEvidence(record && typeof record === "object" && "report" in record ? record.report : null, capabilities.environment.exactChromeVersion);
     if (!capabilities.available) throw new Error(capabilities.reasons.join(" "));
     const currentProfile = rawProfile && parseRegionalProfile(rawProfile); const currentPolicy = parseSitePolicy(rawPolicy);
     const current = currentProfile && createRuntimeSnapshot(currentProfile, currentPolicy, origins, snapshot.activationId, snapshot.geolocationOneShot);
@@ -105,7 +104,7 @@ export class ActivationCoordinator {
       this.journal = null; return result;
     } catch (error) {
       this.activeSnapshot = null; this.dependencies.frames.markReload();
-      return this.update({ status: "ERROR", enabled: enabledAfter, recovery: "failed", reasons: [reason, text(error), "Очистка не подтверждена; успешное отключение не объявлено."] });
+      return this.update({ status: error instanceof UserScriptsUnavailableError ? "LIMITED" : "ERROR", enabled: enabledAfter, recovery: "failed", reasons: [reason, text(error), "Очистка не подтверждена; успешное отключение не объявлено."] });
     }
   }
   private async rollback(previous: RuntimeSnapshot | null, failure: string): Promise<ActivationState> {
@@ -240,12 +239,14 @@ export class ActivationCoordinator {
     const capabilities = await this.dependencies.capabilities();
     const certificate = validateCapabilityEvidence(value, capabilities.environment.exactChromeVersion);
     await this.dependencies.storage.set({ [CAPABILITY_EVIDENCE_KEY]: { certificate, report: value } });
-    return this.update({ reasons: ["Совместимость Chrome подтверждена отчётом Oboro Check. Можно применить профиль."] });
+    return this.update({ reasons: ["Отчёт Oboro Check принят."] });
   }
   async invalidate(reason: string): Promise<void> {
-    if (!this.activeSnapshot && !this.journal && !this.state.pending && !this.state.committed) return;
+    // A failed availability check can leave a clear intent before any version
+    // was applied. Keep that recovery intent, but allow editing saved settings.
+    if (!this.activeSnapshot && !this.state.pending && !this.state.committed && this.journal?.kind !== "apply") return;
     await this.clearOwned(this.state.enabled, reason);
-    if (this.state.status === "ERROR") throw new Error(this.state.reasons.join(" "));
+    if (this.state.status === "ERROR" || this.state.recovery === "failed") throw new Error(this.state.reasons.join(" "));
   }
   async disable(): Promise<ActivationState> { this.environmentChanged(); return this.clearOwned(false, "Будущие подмены отключены."); }
   async apply(): Promise<ActivationState> {
@@ -259,11 +260,8 @@ export class ActivationCoordinator {
       this.assertEpoch(epoch);
       if (!rawProfile) return await this.clearOwned(true, "Сначала сохраните региональный профиль.", "LIMITED");
       const profile = parseRegionalProfile(rawProfile); const policy = parseSitePolicy(rawPolicy);
-      if (!selectedScopes(policy, origins).length) return await this.clearOwned(true, "Нет выбранных адресов с выданным доступом. Пустой список ничего не включает.", "OUT_OF_SCOPE");
+      if (!selectedScopes(policy, origins).length) return await this.clearOwned(true, "Нет выбранных адресов с выданным доступом. Добавьте сайт в разделе «Область действия» и разрешите доступ Chrome.", "OUT_OF_SCOPE");
       if (!capabilities.available) return await this.clearOwned(true, capabilities.reasons.join(" "), "LIMITED");
-      const evidence = (await this.dependencies.storage.get(CAPABILITY_EVIDENCE_KEY))[CAPABILITY_EVIDENCE_KEY];
-      try { validateCapabilityEvidence(evidence && typeof evidence === "object" && "report" in evidence ? evidence.report : null, capabilities.environment.exactChromeVersion); }
-      catch (error) { return await this.clearOwned(true, "Импортируйте полный отчёт проверки совместимости для текущего Chrome. " + text(error), "LIMITED"); }
       this.assertEpoch(epoch);
       const snapshot = createRuntimeSnapshot(profile, policy, origins, this.dependencies.id(), true);
       await this.dependencies.backend.readOwned();

@@ -60,7 +60,7 @@ function harness(options = {}) {
   return { coordinator, dependencies, frames, local, session, backend, profiles, sites, flags, events, installed: () => clone(installed), restart: () => { coordinator = new api.ActivationCoordinator(dependencies); return coordinator; } };
 }
 
-test("I08: M0 требует исходные доказательства, текущий build и проверенный toggle; status=CONFIRMED не достаточно", () => {
+test("optional Oboro Check reports require original observations, matching builds and toggle checks", () => {
   assert.equal(api.validateCapabilityEvidence(syntheticI02Evidence(), SYNTHETIC_CHROME).chromeVersion, SYNTHETIC_CHROME);
   assert.throws(() => api.validateCapabilityEvidence(syntheticI02Evidence(), "123.0.4567.89"));
   assert.throws(() => api.validateCapabilityEvidence({ format: "region-i02-evidence-v1", status: "CONFIRMED" }, SYNTHETIC_CHROME));
@@ -69,8 +69,8 @@ test("I08: M0 требует исходные доказательства, те
   const toggle = syntheticI02Evidence(); toggle.session.inspections[0].extensionId = "c".repeat(32);
   assert.throws(() => api.validateCapabilityEvidence(toggle, SYNTHETIC_CHROME));
 });
-test("I08: без M0, профиля или реального API регистрации не устанавливаются", async () => {
-  for (const options of [{ noProof: true }, { noProfile: true }, { available: false }]) {
+test("missing profiles or unavailable Chrome APIs prevent registration", async () => {
+  for (const options of [{ noProfile: true }, { available: false }]) {
     const h = harness(options); const state = await h.coordinator.apply();
     assert.equal(state.status, "LIMITED"); assert.equal(state.committed, null); assert.ok(!h.events.includes("install"));
     assert.equal((await h.coordinator.disable()).status, "OFF");
@@ -143,6 +143,13 @@ test("I08/I09: ошибка снятия подмены не выдаёт уда
   const h = harness(); await h.coordinator.apply(); h.flags.failClear = true;
   await assert.rejects(h.sites.save({ mode: "selected_sites", include: [], exclude: [] }, 1));
   assert.equal((await h.sites.load()).include.length, 1); assert.equal(h.coordinator.view().status, "ERROR");
+});
+test('pending activation and failed cleanup still block profile writes with a specific error',async()=>{
+  const h=harness({failInstall:true,failClear:true});await h.coordinator.apply();
+  assert.notEqual(h.coordinator.view().pending,null);
+  await assert.rejects(h.profiles.save({...api.getExampleProfileDraft(),name:'Unwritten draft'},1),error=>error.code==='PROFILE_CLEANUP_FAILED');
+  assert.equal((await h.profiles.load()).name,api.getExampleProfile().name);
+  assert.equal(h.coordinator.view().status,'ERROR');
 });
 test("I09: native sender определяет документ и origin; stale ack и посторонний sender отвергаются", () => {
   const frames = new api.FrameRegistry(memory());
@@ -343,11 +350,15 @@ test('I21: новая сборка пересоздаёт регистрации
   updated.flags.reportOverrides={};await updated.backend.reloadSelected(updated.coordinator.activeSnapshot);await updated.coordinator.refreshCoverage();assert.equal(updated.coordinator.view().status,'READY');
 });
 
-test('I21: потеря userScripts или смена точного Chrome build снимает READY при проверке',async()=>{
-  for(const field of ['available','chromeVersion']){
-    const h=harness();await h.coordinator.apply();h.flags[field]=field==='available'?false:'999.0.0.999';
-    await h.coordinator.audit();assert.notEqual(h.coordinator.view().status,'READY');assert.equal(h.installed().rules.length,0);assert.equal(h.coordinator.activeSnapshot,null);
-  }
+test('loss of Chrome API access invalidates an active profile',async()=>{
+  const h=harness();await h.coordinator.apply();h.flags.available=false;
+  await h.coordinator.audit();assert.notEqual(h.coordinator.view().status,'READY');assert.equal(h.installed().rules.length,0);assert.equal(h.coordinator.activeSnapshot,null);
+});
+test('report-free activation still requires document acknowledgements and survives diagnostic version changes',async()=>{
+  const h=harness({noProof:true});assert.equal((await h.coordinator.apply()).status,'READY');
+  h.flags.chromeVersion='999.0.0.999';await h.coordinator.audit();assert.equal(h.coordinator.view().status,'READY');
+  const incomplete=harness({noProof:true,complete:false});
+  assert.notEqual((await incomplete.coordinator.apply()).status,'READY');assert.equal(incomplete.coordinator.view().committed,null);
 });
 
 test('I21: параллельные команды через общую очередь не обходят незавершённый apply',async()=>{

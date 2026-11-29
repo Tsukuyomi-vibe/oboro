@@ -2,6 +2,7 @@ import { BRIDGE_SCRIPT_ID, FRAME_CHANNEL, MAIN_SCRIPT_ID, type RuntimeSnapshot }
 import { compileActivation, ownsNetworkRule } from "../runtime/compiler";
 import { resolveSite } from "../sites/policy";
 import type { FrameRegistry } from "./frames";
+import { readMainScripts, UserScriptsUnavailableError } from "./user-scripts";
 
 export type ActivationPlan = ReturnType<typeof compileActivation>;
 export interface OwnedInstallation {
@@ -25,9 +26,9 @@ export class ChromeActivationBackend implements ActivationBackend {
   constructor(private readonly frames: FrameRegistry) {}
   async readOwned(): Promise<OwnedInstallation> {
     const [main, bridge, rules] = await Promise.all([
-      chrome.userScripts.getScripts({ ids: [MAIN_SCRIPT_ID] }),
-      chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_SCRIPT_ID] }),
-      chrome.declarativeNetRequest.getDynamicRules()
+      readMainScripts(),
+      (async () => chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_SCRIPT_ID] }))(),
+      (async () => chrome.declarativeNetRequest.getDynamicRules())()
     ]);
     return { main, bridge, rules: rules.filter((rule) => ownsNetworkRule(rule.id)) };
   }
@@ -43,11 +44,13 @@ export class ChromeActivationBackend implements ActivationBackend {
   restore(previous: OwnedInstallation): Promise<void> { return this.replace(previous); }
   async clear(): Promise<void> {
     const results = await Promise.allSettled([
-      (async () => { const scripts = await chrome.userScripts.getScripts({ ids: [MAIN_SCRIPT_ID] }); if (scripts.length) await chrome.userScripts.unregister({ ids: [MAIN_SCRIPT_ID] }); })(),
+      (async () => { const scripts = await readMainScripts(); if (scripts.length) await chrome.userScripts.unregister({ ids: [MAIN_SCRIPT_ID] }); })(),
       (async () => { const scripts = await chrome.scripting.getRegisteredContentScripts({ ids: [BRIDGE_SCRIPT_ID] }); if (scripts.length) await chrome.scripting.unregisterContentScripts({ ids: [BRIDGE_SCRIPT_ID] }); })(),
       (async () => { const rules = await chrome.declarativeNetRequest.getDynamicRules(); await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: rules.filter((entry) => ownsNetworkRule(entry.id)).map((entry) => entry.id) }); })()
     ]);
     const errors = results.flatMap((result) => result.status === "rejected" ? [String(result.reason)] : []);
+    const scripts = results[0];
+    if (errors.length === 1 && scripts?.status === "rejected" && scripts.reason instanceof UserScriptsUnavailableError) throw scripts.reason;
     if (errors.length) throw new Error(`Очистка не подтверждена полностью: ${errors.join("; ")}`);
     const remaining = await this.readOwned();
     if (remaining.main.length || remaining.bridge.length || remaining.rules.length) throw new Error("После очистки остались собственные регистрации или правила.");

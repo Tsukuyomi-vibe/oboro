@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkBrandAssets } from "./lib/brand-assets.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const output = path.join(root, "dist-probe");
 const manifest = JSON.parse(await readFile(path.join(output, "manifest.json"), "utf8"));
+await checkBrandAssets(root, output, manifest, [manifest.options_ui.page]);
 const config = JSON.parse(await readFile(path.join(root, "fixtures/i02/config.json"), "utf8"));
 assert.equal(manifest.manifest_version, 3);
 assert.deepEqual(manifest.permissions, ["storage", "userScripts", "declarativeNetRequestWithHostAccess"]);

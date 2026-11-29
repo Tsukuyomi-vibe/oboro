@@ -12,7 +12,8 @@ function moduleLabel(value: string | null | undefined): string {
 export function renderDocumentCoverage(frames: readonly FrameRecord[], activation: ActivationState): void {
   const container = document.getElementById("document-coverage");
   const recovery = document.getElementById("recovery-state");
-  if (recovery) setText(recovery, activation.phase !== "idle" ? "Применение ещё не завершено: ожидается подтверждение документов или завершение очистки."
+  if (recovery) setText(recovery, activation.status === "LIMITED" && activation.recovery === "failed" ? "Выполните указанные выше действия в Chrome и нажмите «Отключить и повторить очистку»."
+    : activation.phase !== "idle" ? "Применение ещё не завершено: ожидается подтверждение документов или завершение очистки."
     : activation.recovery === "rebuilt" ? "Регистрации пересобраны после обновления; проверяйте версии открытых документов."
       : activation.recovery === "rolled_back" ? "Восстановлена предыдущая конфигурация; нужны проверка и перезагрузка." : "");
   if (!container) return;

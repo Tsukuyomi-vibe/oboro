@@ -4,15 +4,17 @@ import { PROFILE_REVISION_KEY, PROFILE_STORAGE_KEY, type RegionalProfile } from 
 import { createRegionalProfile, parseRegionalProfile, profileToDraft } from "../profile/validation";
 import { SITE_POLICY_KEY, createSitePolicy, parseSitePolicy, policyToDraft, ruleOrigins, type SitePolicy } from "../sites/policy";
 import type { ActivationState } from "../activation/coordinator";
+import { WEBRTC_PREFERENCES_KEY, parseWebRtcPreferences, readWebRtcPreferences, type WebRtcPreferences } from "../privacy/webrtc";
 import { configObject, decodeConfiguration, parsePermissionHints, parseUiPreferences, parseUiRestore, permissionHintsFromGrants, readConfigurationFile } from "./format";
 import {
-  CONFIG_FORMAT, CONFIG_SCHEMA_VERSION, CONFIG_UI_RESTORE_KEY, CONFIG_PERMISSION_HINTS_KEY, CONFIG_IMPORT_JOURNAL_KEY, ConfigurationError,
+  CONFIG_FORMAT, configurationSchemaVersion, CONFIG_UI_RESTORE_KEY, CONFIG_PERMISSION_HINTS_KEY, CONFIG_IMPORT_JOURNAL_KEY, ConfigurationError,
   type ConfigurationFile, type ConfigurationImportResult, type ConfigurationPreview, type PermissionHints, type SavedConfiguration, type UiPreferences, type UiRestoreRecord
 } from "./types";
 
 interface StorageSnapshot {
   profile: RegionalProfile | null; profileClock: number; policy: SitePolicy;
   uiRestore: UiRestoreRecord | null; hints: PermissionHints;
+  webRtc: WebRtcPreferences;
 }
 interface ImportJournal { schemaVersion: 1; previous: StorageSnapshot; }
 interface PendingPreview { view: ConfigurationPreview; baseline: string; created: number; }
@@ -31,29 +33,30 @@ export class ConfigurationService {
 
   private async snapshot(): Promise<StorageSnapshot> {
     const { storage } = this.dependencies;
-    const [profile, policy, restored, hints] = await Promise.all([
-      this.dependencies.loadProfile(), this.dependencies.loadPolicy(), storage.get(CONFIG_UI_RESTORE_KEY), storage.get(CONFIG_PERMISSION_HINTS_KEY)
+    const [profile, policy, restored, hints, webRtc] = await Promise.all([
+      this.dependencies.loadProfile(), this.dependencies.loadPolicy(), storage.get(CONFIG_UI_RESTORE_KEY), storage.get(CONFIG_PERMISSION_HINTS_KEY), readWebRtcPreferences(storage)
     ]);
     return { profile, profileClock: await readProfileRevision(storage, profile?.revision ?? 0), policy,
-      uiRestore: parseUiRestore(restored[CONFIG_UI_RESTORE_KEY]), hints: hints[CONFIG_PERMISSION_HINTS_KEY] == null ? { origins: [] } : parsePermissionHints(hints[CONFIG_PERMISSION_HINTS_KEY]) };
+      uiRestore: parseUiRestore(restored[CONFIG_UI_RESTORE_KEY]), hints: hints[CONFIG_PERMISSION_HINTS_KEY] == null ? { origins: [] } : parsePermissionHints(hints[CONFIG_PERMISSION_HINTS_KEY]), webRtc };
   }
   private settings(snapshot: StorageSnapshot, ui: UiPreferences): SavedConfiguration {
-    return { profile: snapshot.profile && profileToDraft(snapshot.profile), sitePolicy: policyToDraft(snapshot.policy), ui };
+    return { profile: snapshot.profile && profileToDraft(snapshot.profile), sitePolicy: policyToDraft(snapshot.policy), ui,
+      ...(snapshot.webRtc.blockNonProxiedUdp ? { webRtc: snapshot.webRtc } : {}) };
   }
   private storageValues(snapshot: StorageSnapshot): Record<string, unknown> {
     return { [PROFILE_STORAGE_KEY]: snapshot.profile, [PROFILE_REVISION_KEY]: snapshot.profileClock, [SITE_POLICY_KEY]: snapshot.policy,
-      [CONFIG_UI_RESTORE_KEY]: snapshot.uiRestore, [CONFIG_PERMISSION_HINTS_KEY]: snapshot.hints };
+      [CONFIG_UI_RESTORE_KEY]: snapshot.uiRestore, [CONFIG_PERMISSION_HINTS_KEY]: snapshot.hints, [WEBRTC_PREFERENCES_KEY]: snapshot.webRtc };
   }
   private readJournal(value: unknown): ImportJournal | null {
     if (value == null) return null;
     const journal = configObject(value, ["schemaVersion", "previous"]);
-    const previous = configObject(journal.previous, ["profile", "profileClock", "policy", "uiRestore", "hints"]);
+    const previous = configObject(journal.previous, ["profile", "profileClock", "policy", "uiRestore", "hints", "webRtc"]);
     if (journal.schemaVersion !== 1 || typeof previous.profileClock !== "number" || !Number.isSafeInteger(previous.profileClock) || previous.profileClock < 0) {
       throw new ConfigurationError("CONFIG_RECOVERY_REQUIRED", "Повреждён журнал импорта. Сохранённые данные оставлены без изменений.");
     }
     const profile = previous.profile === null ? null : parseRegionalProfile(previous.profile);
     if (previous.profileClock < (profile?.revision ?? 0)) throw new ConfigurationError("CONFIG_RECOVERY_REQUIRED", "Повреждён счётчик версий профиля.");
-    return { schemaVersion: 1, previous: { profile, profileClock: previous.profileClock, policy: parseSitePolicy(previous.policy), uiRestore: parseUiRestore(previous.uiRestore), hints: parsePermissionHints(previous.hints) } };
+    return { schemaVersion: 1, previous: { profile, profileClock: previous.profileClock, policy: parseSitePolicy(previous.policy), uiRestore: parseUiRestore(previous.uiRestore), hints: parsePermissionHints(previous.hints), webRtc: parseWebRtcPreferences(previous.webRtc) } };
   }
   private async ensureDisabled(): Promise<void> {
     const state = await this.dependencies.disable();
@@ -85,8 +88,9 @@ export class ConfigurationService {
   async export(uiValue: unknown): Promise<ConfigurationFile> {
     const ui = parseUiPreferences(uiValue), snapshot = await this.snapshot();
     const grants = permissionHintsFromGrants(await this.dependencies.origins());
-    return readConfigurationFile({ format: CONFIG_FORMAT, schemaVersion: CONFIG_SCHEMA_VERSION, oboroVersion: this.dependencies.version(),
-      config: this.settings(snapshot, ui), permissionHints: { origins: [...new Set([...snapshot.hints.origins, ...grants.origins])] } });
+    const config = this.settings(snapshot, ui);
+    return readConfigurationFile({ format: CONFIG_FORMAT, schemaVersion: configurationSchemaVersion(config.profile, config.webRtc), oboroVersion: this.dependencies.version(),
+      config, permissionHints: { origins: [...new Set([...snapshot.hints.origins, ...grants.origins])] } });
   }
   async preview(text: unknown, uiValue: unknown): Promise<ConfigurationPreview> {
     const decoded = decodeConfiguration(text), ui = parseUiPreferences(uiValue), snapshot = await this.snapshot();
@@ -118,7 +122,8 @@ export class ConfigurationService {
       profileClock: previous.profileClock + (proposed.profile === null ? 0 : 1),
       policy: kind === "profile" ? previous.policy : createSitePolicy(proposed.sitePolicy, previous.policy.policyRevision + 1),
       uiRestore: kind === "profile" ? previous.uiRestore : { schemaVersion: 1, token: this.dependencies.id(), ui: proposed.ui },
-      hints: pending.view.permissionHints
+      hints: pending.view.permissionHints,
+      webRtc: kind === "profile" ? previous.webRtc : parseWebRtcPreferences(proposed.webRtc)
     };
     await this.ensureDisabled();
     const journal: ImportJournal = { schemaVersion: 1, previous };
