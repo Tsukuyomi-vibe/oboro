@@ -2,35 +2,40 @@
 
 **English** | [Русский](core-package-readme.md)
 
-WebRTC/UDP protection is available in the popup and settings. Enable **Block WebRTC UDP outside a proxy**, approve the optional privacy permission, wait for **Blocking is active**, then reload pages. It applies to all sites in the regular Chrome profile independently of the master switch and may affect calls. [Details](webrtc-protection.md).
+The first release of oboro applies regional settings to selected sites: coordinates, browser languages, formatting locale, time zone and keyboard layout map. Only the profile name is required; empty fields use native browser values. The package includes the main dist build, installation guides, a data reference, dependency licenses and an anonymous verification summary. [Release notes](releases/0.0.1.md) are available in Russian.
 
-Oboro applies a regional profile to selected sites. The package includes the main dist build, English and Russian installation guides, a data reference, bundled dependency licenses and an anonymous verification summary.
+**Native Chrome Stable/Beta acceptance is still incomplete.** Activation checks Chrome APIs, registrations and reports from reloaded documents. [Acceptance matrix](core-acceptance-matrix.json).
 
-**Native Chrome Stable/Beta acceptance is still incomplete.** Chrome APIs, registrations and document acknowledgements are checked during activation. Oboro Check reports are optional diagnostics. See the [acceptance matrix](core-acceptance-matrix.json).
+## Install
 
-## Install or update
+1. Extract `oboro-0.0.1.zip` and open `chrome://extensions` in Chrome.
+2. Enable **Developer mode**, click **Load unpacked** and select the package's **dist** folder.
+3. Allow user scripts in the extension details if Chrome shows that setting. Reload the extension after changing it.
+4. Open the popup and select **Open settings**. The interface defaults to English; **Language → Русский** selects Russian. Language and light/dark/system theme choices are saved locally.
 
-1. Extract oboro-0.0.1.zip and open chrome://extensions in Chrome.
-2. Enable Developer mode, click Load unpacked and select the **dist** folder from the extracted package.
-3. To update an existing unpacked installation, replace files in its current dist folder, click reload on its extension card and reopen settings. Keep the same installation path to retain its identity and settings.
-4. Allow user scripts in extension details if Chrome shows that setting. Reload the extension after changing it.
-5. Open the popup and select **Open settings**. The interface defaults to English. **Language → Русский** switches it to Russian and saves the choice. Language and theme controls are at the top of settings and the bottom of the popup. The interface language is independent of the regional profile.
-6. Choose **Fill from country**, then optionally choose a **City**, to prepare an editable offline preset, or enter a profile name and the overrides you need, then save. Latitude and longitude are generated independently within the selected city's bundled numeric ranges. Generate new coordinates repeats the generation without changing other fields. Standard/daylight time is automatic for its named time zone and date. Only the name is required; empty fields keep the current browser's values. Zero is an explicit coordinate value. Only latitude and longitude can be changed in geolocation. Select sites and grant access. An empty selection enables nothing; exclusions take priority.
-7. For all-sites mode, click **Allow access to all sites** and approve the Chrome prompt. The separate **oboro-probe-0.0.1.zip** package is available for optional diagnostics.
-8. Select **Apply and reload selected pages**. An existing selected cross-site iframe may need its parent page reloaded manually.
+## Create and apply a profile
 
-After updating, reload previously processed pages to remove old wrappers and diagnostic objects. The page-facing report does not publish your permission list, profile name, shared activation identifier or internal revisions. See [privacy](privacy.md) and the [data reference](../info.md), both in Russian.
+1. Enter a profile name and the fields to override, then save. Alternatively, **Fill from country** and **City** prepare an editable offline preset from 242 countries and territories and 1007 cities. Coordinates are generated within the selected city's bundled ranges; **Generate new coordinates** changes only those coordinates. Standard/daylight time follows the named time zone automatically.
+2. Use **All sites / Selected sites only** in **Scope**. The mode saves immediately. Selecting All sites requests the required Chrome access to HTTP and HTTPS; denial keeps the previous mode.
+3. In selected-sites mode, enter domains and choose HTTP, HTTPS and subdomains beside each row. **Add domain** creates a row; **Save sites** validates the list and requests access. Blank rows are ignored, an empty selection enables no sites, and exclusions take priority.
+4. Select **Apply and reload selected pages**, then review the status. A selected cross-site iframe may need its parent page reloaded manually. Save or reload profile edits before applying; in selected-sites mode, save domain edits too.
+
+Only specified latitude and longitude are replaced. Other position values, permissions and native errors are preserved. Leaving languages empty preserves navigator languages and Accept-Language. Locale, time zone and keyboard map are independent. [Catalogue and coverage](country-presets.md).
+
+## WebRTC/UDP protection
+
+In the popup or settings, enable **Block WebRTC UDP outside a proxy**, approve the optional Chrome `privacy` permission, wait for **Blocking is active**, then reload pages. Existing connections may need to be closed and reopened.
+
+Protection is off by default. It applies to all sites in the regular Chrome profile independently of regional-profile sites and the master switch. It may affect voice/video calls. Turning it off releases oboro's browser-setting override; the choice persists locally across restarts. It restricts non-proxied WebRTC UDP without replacing your public IP or disabling all WebRTC. [Details](webrtc-protection.md).
 
 ## Configuration backup
 
-Configuration backup and Chrome diagnostics are currently disabled and covered by a 30% black overlay. Profile application and WebRTC protection remain active. Scope now uses **All sites / Selected sites only** buttons and domain rows with HTTP, HTTPS and subdomain checkboxes. **Add domain** creates a row; **Save sites** saves the list and requests Chrome access. [Scope UI](site-scope-ui.md) · [retained JSON format](configuration-format.md).
+**Configuration backup** and **Chrome diagnostics** are visible but disabled in this first release. Their file-transfer and report-import actions are unavailable in the normal interface. Automatic activation checks and WebRTC protection remain active. The separate `oboro-probe-0.0.1.zip` package provides Oboro Check tools. [Scope UI](site-scope-ui.md) · [JSON format reference](configuration-format.md).
 
 ## Disable and coverage limits
 
-The master switch removes future script registrations and network rules. Reload previously processed documents to restore native APIs. If cleanup is incomplete, use **Disable and retry cleanup**.
+The master switch removes future regional-profile registrations and network rules. Reload processed pages to restore native APIs. If cleanup is incomplete, use **Disable and retry cleanup**. WebRTC protection has its own switch.
 
-Date, Intl and supported existing Temporal.Now use the profile time zone when one is set. Locale and time zone are independent; empty fields retain the receiving browser's defaults. Explicit zones and absolute timestamps are preserved. Ambiguous date strings such as 01/02/2024 return Invalid Date/NaN when the time module is enabled. Missing Temporal is not created. Keyboard-map overrides retain native typing, events, shortcuts and IME behavior. Geolocation needs a native position and permission; only specified latitude/longitude are replaced. Accuracy, altitude, altitude accuracy, speed, heading, timestamp and native errors are preserved.
+Explicit locale/time-zone arguments and absolute timestamps are preserved. Typing, keyboard events, shortcuts and IME stay native. Missing Temporal and keyboard-map APIs are not added. Workers and unverified contexts have no baseline API overrides. BFCache returns an existing document and may require reloading to resume geolocation watches.
 
-IP addresses, network routes, website storage and site workers are not changed. Opaque or unverified contexts are skipped. BFCache returns an existing profile revision and may require reloading to resume geolocation watches. Document diagnostics do not prove the absence of every leak or make the extension undetectable.
-
-Settings are stored locally. Raw Oboro Check reports may contain real browser details; keep them private. Generated packages contain an anonymous verification summary rather than raw console logs. The packages are unsigned and unpublished. [Release notes](releases/0.0.1.md) are available in Russian.
+The extension does not change public IP addresses, network routes or website storage. Diagnostics describe observed documents and do not guarantee the absence of all leaks. Settings stay local. Raw Oboro Check reports can contain browser details and should remain private. Packages contain an anonymous verification summary, are unsigned and are not published in the Chrome Web Store. SHA-256 checksums are in `SHA256SUMS.txt`. [Privacy](privacy.md) · [Data reference](../info.md), both in Russian.
